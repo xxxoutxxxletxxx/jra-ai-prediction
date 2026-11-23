@@ -184,6 +184,7 @@ def _build_races(ra: pd.DataFrame, runs: pd.DataFrame, warnings: List[str]) -> p
     races["going"] = going.astype(int)
     races["prize_yen"] = _num(races["Honsyokin0"]) * 100.0
     races["class_group"] = class_group_from_prize(races["prize_yen"], races["GradeCD"])
+    races["condition_code"] = races["JyokenInfoJyokenCD0"].astype(str).str.strip()
     races["age_class"] = age_class_from_code(races["JyokenInfoSyubetuCD"])
     races["is_stakes"] = races["GradeCD"].astype(str).str.upper().isin(["A", "B", "C", "D"])
     run_counts = runs.groupby("race_id").size()
@@ -219,7 +220,7 @@ def _build_races(ra: pd.DataFrame, runs: pd.DataFrame, warnings: List[str]) -> p
     keep = [
         "race_id", "date", "track", "surface", "distance_m", "layout", "track_cd", "course_kubun", "going",
         "prize_yen", "class_group",
-        "age_class", "is_stakes", "field_size", "meet_id", "meet_day", "course_week", "race_num", "month",
+        "condition_code", "age_class", "is_stakes", "field_size", "meet_id", "meet_day", "course_week", "race_num", "month",
         "early_split_sec", "early_section_m", "race_last3f_sec", "win_time_sec", "first_turn_distance_m",
         "is_upcoming", "idYear", "idMonthDay", "idJyoCD", "idKaiji", "idNichiji", "idRaceNum",
     ] + [f"LapTime{i}" for i in range(25)]

@@ -13,6 +13,7 @@ predictions.csv から GitHub Pages 用の Web サイトデータ (JSON) を生�
 
 import csv
 import json
+import sqlite3
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -23,6 +24,7 @@ DOCS_DATA_DIR = PROJECT_ROOT / "docs" / "data"
 ARCHIVE_DIR = DOCS_DATA_DIR / "archive"
 LATEST_JSON = DOCS_DATA_DIR / "latest.json"
 ARCHIVE_INDEX_JSON = ARCHIVE_DIR / "index.json"
+RACE_DB_PATH = PROJECT_ROOT / "data" / "raw" / "race.db"
 
 JRA_COURSE_NAMES = {
     "01": "札幌", "02": "函館", "03": "福島", "04": "新潟",
@@ -31,6 +33,7 @@ JRA_COURSE_NAMES = {
 }
 
 WEEKDAY_JP = ["月", "火", "水", "木", "金", "土", "日"]
+EXCLUDED_RACE_CLASS_CODES = {"005"}
 
 
 def date_label(date_str):
@@ -67,6 +70,38 @@ def load_predictions(csv_path):
         raise ValueError("predictions.csv にデータがありません")
 
     return rows
+
+
+def exclude_race_classes(rows, db_path=RACE_DB_PATH):
+    date_keys = sorted({row["race_date"].replace("-", "") for row in rows})
+    if not date_keys:
+        return rows
+    placeholders = ",".join("?" for _ in date_keys)
+    with sqlite3.connect(db_path) as connection:
+        columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(NL_RA_RACE)")
+        }
+        if "JyokenInfoJyokenCD0" not in columns:
+            raise RuntimeError("NL_RA_RACE.JyokenInfoJyokenCD0 がありません")
+        query = f"""
+            SELECT idYear || idMonthDay, idJyoCD, idRaceNum, JyokenInfoJyokenCD0
+            FROM NL_RA_RACE
+            WHERE idYear || idMonthDay IN ({placeholders})
+        """
+        class_codes = {
+            (date_key, str(track).zfill(2), str(int(race_num))): str(class_code or "").strip()
+            for date_key, track, race_num, class_code in connection.execute(query, date_keys)
+        }
+
+    kept = []
+    for row in rows:
+        date_key = datetime.strptime(row["race_date"], "%Y-%m-%d").strftime("%Y%m%d")
+        key = (date_key, str(row["idJyoCD"]).zfill(2), str(int(row["idRaceNum"])))
+        if key not in class_codes:
+            raise ValueError(f"予想レースのクラス情報がDBにありません: {key}")
+        if class_codes[key] not in EXCLUDED_RACE_CLASS_CODES:
+            kept.append(row)
+    return kept
 
 
 def build_horse_entry(row):
@@ -145,7 +180,7 @@ def build_date_structure(date_str, date_rows):
 
 
 def main():
-    rows = load_predictions(PREDICTIONS_CSV)
+    rows = exclude_race_classes(load_predictions(PREDICTIONS_CSV))
 
     ARCHIVE_DIR.mkdir(parents=True, exist_ok=True)
 

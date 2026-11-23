@@ -14,6 +14,7 @@ from raceverse.adapters.race_data import surface_from_track_code
 from raceverse.winning_time_model import ability_stats
 from raceverse_fixtures import make_ctx
 from scripts.build_raceverse_site_data import build_payload, race_metadata
+from scripts.build_site_data import exclude_race_classes
 from src.backtest import surface
 
 
@@ -65,6 +66,27 @@ class GoingFeatureTest(unittest.TestCase):
 
 
 class SiteScenarioPayloadTest(unittest.TestCase):
+    def test_ranker_site_data_excludes_class1_races(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            db_path = Path(temporary) / "race.db"
+            self._make_db(db_path)
+            with sqlite3.connect(db_path) as connection:
+                connection.execute(
+                    """INSERT INTO NL_RA_RACE (
+                           idYear, idMonthDay, idJyoCD, idKaiji, idNichiji, idRaceNum,
+                           headDataKubun, headMakeDate, Kyori, TrackCD, RaceInfoRyakusyo10,
+                           TenkoBabaSibaBabaCD, TenkoBabaDirtBabaCD, JyokenInfoJyokenCD0
+                       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    ("2026", "1025", "05", "04", "04", "02", "2", "20261024100000",
+                     "1600", "11", "", "0", "0", "005"),
+                )
+            rows = [
+                {"race_date": "2026-10-25", "idJyoCD": "05", "idRaceNum": "01"},
+                {"race_date": "2026-10-25", "idJyoCD": "05", "idRaceNum": "02"},
+            ]
+
+            self.assertEqual(exclude_race_classes(rows, db_path), rows[:1])
+
     def test_scheduled_count_includes_races_without_runner_entries(self):
         with tempfile.TemporaryDirectory() as temporary:
             db_path = Path(temporary) / "race.db"
@@ -111,7 +133,7 @@ class SiteScenarioPayloadTest(unittest.TestCase):
                 ("2026", "1025", "05", "04", "04", "01", finish, "1"),
             )
 
-    def test_maiden_and_newcomer_races_are_excluded_from_site_predictions(self):
+    def test_class1_maiden_and_newcomer_races_are_excluded_from_site_predictions(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             reports = root / "reports"
@@ -119,7 +141,7 @@ class SiteScenarioPayloadTest(unittest.TestCase):
             db_path = root / "race.db"
             self._make_db(db_path)
             with sqlite3.connect(db_path) as connection:
-                for race_num, condition_code in (("02", "701"), ("03", "703")):
+                for race_num, condition_code in (("02", "701"), ("03", "703"), ("04", "005")):
                     connection.execute(
                         """INSERT INTO NL_RA_RACE (
                                idYear, idMonthDay, idJyoCD, idKaiji, idNichiji, idRaceNum,
@@ -130,7 +152,7 @@ class SiteScenarioPayloadTest(unittest.TestCase):
                          "1600", "11", "", "0", "0", condition_code),
                     )
 
-            for race_num in ("01", "02", "03"):
+            for race_num in ("01", "02", "03", "04"):
                 race_id = f"2026-1025-05-04-04-{race_num}"
                 payload = {
                     "race": {
@@ -151,9 +173,9 @@ class SiteScenarioPayloadTest(unittest.TestCase):
             result = build_payload(reports, db_path)
             races = result["dates"][0]["tracks"][0]["races"]
             self.assertEqual([race["race_num"] for race in races], [1])
-            self.assertEqual(result["scheduled_race_count"], 3)
+            self.assertEqual(result["scheduled_race_count"], 4)
             self.assertEqual(result["predicted_race_count"], 1)
-            self.assertEqual(result["excluded_race_count"], 2)
+            self.assertEqual(result["excluded_race_count"], 3)
             self.assertEqual(result["not_predicted_race_count"], 0)
 
     def test_four_independent_scenarios_merge_and_no_going_is_guessed(self):

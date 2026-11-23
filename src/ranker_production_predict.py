@@ -64,6 +64,7 @@ def _prepare_frame(prediction_start: pd.Timestamp, days: int) -> tuple[pd.DataFr
         & (frame["Umaban"].fillna(0).astype(int) > 0)
         & frame["horse_name"].astype(str).str.strip().ne("")
         & (frame.apply(_race_first_prize, axis=1) > 8_000_000)
+        & ~frame["class_code"].astype(str).str.endswith("condition:005")
     ].copy()
     return training, upcoming
 

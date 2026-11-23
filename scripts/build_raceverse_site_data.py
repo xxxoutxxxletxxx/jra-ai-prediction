@@ -24,7 +24,7 @@ PACE_LABELS = {
 WEEKDAYS = ["月", "火", "水", "木", "金", "土", "日"]
 GOING_LABELS = {1: "良", 2: "稍重", 3: "重", 4: "不良"}
 GOING_KEYS = {1: "good", 2: "yielding", 3: "soft", 4: "heavy"}
-EXCLUDED_RACE_CLASS_CODES = {"701", "703"}
+EXCLUDED_RACE_CLASS_CODES = {"005", "701", "703"}
 
 
 def parse_race_id(race_id: str) -> tuple[str, str, int]:

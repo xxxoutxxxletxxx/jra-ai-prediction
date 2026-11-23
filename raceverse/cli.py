@@ -145,6 +145,7 @@ def cmd_predict(args) -> None:
     P = prepare(cfg, upcoming_from=date, use_cache=not args.rebuild)
     races = P.ds.races
     window = races[races["is_upcoming"] & (races["date"] >= date) & (races["date"] < date + pd.Timedelta(days=args.days))]
+    window = window[window["condition_code"] != "005"]
     if args.race_id:
         window = window[window["race_id"] == args.race_id]
     if window.empty:
