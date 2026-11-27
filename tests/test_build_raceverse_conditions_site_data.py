@@ -46,6 +46,45 @@ class BuildRaceverseConditionsSiteDataTest(unittest.TestCase):
         self.assertEqual(payload["conditions"][1]["class"], "3勝クラス")
         self.assertEqual(payload["conditions"][1]["win_roi_pct"], 150.0)
 
+    def test_weekend_filter_keeps_selected_tracks_and_low_roi_rows(self):
+        rows = [
+            ["formation", "2勝クラス", "東京", "芝", "1600m", "良", 40, 120.0, 110.0, 130.0],
+            ["formation", "2勝クラス", "東京", "芝", "1800m", "良", 40, 80.0, 70.0, 90.0],
+            ["formation", "1勝クラス", "東京", "芝", "1600m", "良", 40, 150.0, 150.0, 150.0],
+            ["formation", "2勝クラス", "中山", "芝", "1600m", "良", 40, 150.0, 150.0, 150.0],
+        ]
+        with tempfile.TemporaryDirectory() as temp_dir:
+            input_path = Path(temp_dir) / "conditions.csv"
+            with input_path.open("w", encoding="utf-8", newline="") as csv_file:
+                writer = csv.writer(csv_file)
+                writer.writerow(
+                    [
+                        "model",
+                        "クラス",
+                        "競馬場",
+                        "芝ダート",
+                        "距離",
+                        "馬場",
+                        "bets",
+                        "win_roi_pct",
+                        "win_roi_first_half_pct",
+                        "win_roi_second_half_pct",
+                    ]
+                )
+                writer.writerows(rows)
+
+            payload = build_payload(
+                input_path,
+                tracks={"東京"},
+                exclude_classes={"1勝クラス"},
+                include_below_threshold=True,
+            )
+
+        self.assertEqual(payload["tracks"], ["東京"])
+        self.assertEqual([row["distance"] for row in payload["conditions"]], ["1600m", "1800m"])
+        self.assertEqual(payload["conditions"][0]["win_roi_pct"], 120.0)
+        self.assertEqual(payload["conditions"][1]["win_roi_pct"], 80.0)
+
 
 if __name__ == "__main__":
     unittest.main()

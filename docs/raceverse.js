@@ -228,11 +228,14 @@
     var note = document.getElementById("rvConditionNote");
     var container = document.getElementById("rvConditionTable");
     clear(container);
+    var threshold = Number(payload.highlight_roi_pct) || 100;
     note.textContent = "評価期間: " + payload.evaluation_period +
       " ・ 各方式の複合条件から" + payload.minimum_bets +
       "件以上(重賞G1〜G3は" + (payload.minimum_bets_graded || payload.minimum_bets) +
       "件以上)のformation条件を表示。件数が少ない条件ほど偶然の影響が大きくなります。クラスはレース名・GradeCDに基づく実クラス名です。" +
-      "回収率は確定払戻を使った事後集計で、多数の条件の探索による偏りがあります。将来の利益を保証しません。";
+      "回収率は確定払戻を使った事後集計で、多数の条件の探索による偏りがあります。将来の利益を保証しません。" +
+      (payload.tracks ? " 対象競馬場: " + payload.tracks.join("・") + "。" : "") +
+      (payload.highlight_roi_pct ? " 回収率" + threshold + "%超の条件は色付きで強調しています。" : "");
 
     if (!payload.conditions.length) {
       container.appendChild(element("p", "rv-condition-empty", "条件に該当するデータはありません。"));
@@ -253,7 +256,9 @@
 
     var body = element("tbody");
     payload.conditions.forEach(function (condition) {
-      var row = element("tr");
+      var roiValue = Number(condition.win_roi_pct);
+      var over = roiValue > threshold;
+      var row = element("tr", over ? "rv-condition-over" : "");
       [
         condition.class,
         condition.track,
@@ -264,8 +269,8 @@
       ].forEach(function (value) {
         row.appendChild(element("td", "", String(value)));
       });
-      var roiCell = element("td", "rv-roi-positive");
-      var roi = element("strong", "", Number(condition.win_roi_pct).toFixed(1) + "%");
+      var roiCell = element("td", over ? "rv-roi-positive" : "");
+      var roi = element("strong", "", roiValue.toFixed(1) + "%");
       roiCell.appendChild(roi);
       row.appendChild(roiCell);
       ["win_roi_first_half_pct", "win_roi_second_half_pct"].forEach(function (key) {

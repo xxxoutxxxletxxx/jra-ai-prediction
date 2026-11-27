@@ -42,7 +42,12 @@ def _number(value: str, column: str, line_number: int) -> float | None:
     return number
 
 
-def build_payload(input_path: Path) -> dict:
+def build_payload(
+    input_path: Path,
+    tracks: set[str] | None = None,
+    exclude_classes: set[str] | None = None,
+    include_below_threshold: bool = False,
+) -> dict:
     conditions = []
     with input_path.open(encoding="utf-8-sig", newline="") as csv_file:
         reader = csv.DictReader(csv_file)
@@ -59,7 +64,7 @@ def build_payload(input_path: Path) -> dict:
             if roi is None:
                 raise ValueError(f"Missing win_roi_pct on CSV line {line_number}")
             minimum = MIN_BETS_GRADED if row["クラス"].strip() in GRADED_CLASSES else MIN_BETS
-            if bets < minimum or roi <= 100:
+            if bets < minimum or (roi <= 100 and not include_below_threshold):
                 continue
 
             model = row["model"].strip()
@@ -68,6 +73,10 @@ def build_payload(input_path: Path) -> dict:
             values = {column: row[column].strip() for column in CONDITION_COLUMNS}
             if not model or any(not value for value in values.values()):
                 raise ValueError(f"Missing condition label on CSV line {line_number}")
+            if tracks is not None and values["競馬場"] not in tracks:
+                continue
+            if exclude_classes and values["クラス"] in exclude_classes:
+                continue
             conditions.append(
                 {
                     "model": model,
@@ -99,21 +108,40 @@ def build_payload(input_path: Path) -> dict:
             row["going"],
         )
     )
-    return {
+    payload = {
         "evaluation_period": "2021年9月〜2026年8月",
         "minimum_bets": MIN_BETS,
         "minimum_bets_graded": MIN_BETS_GRADED,
+        "highlight_roi_pct": 100,
         "conditions": conditions,
     }
+    if tracks is not None:
+        payload["tracks"] = sorted(tracks)
+    return payload
+
+
+def _csv_set(value: str) -> set[str]:
+    return {item.strip() for item in value.split(",") if item.strip()}
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path, default=DEFAULT_INPUT)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument("--tracks", type=_csv_set, default=None,
+                        help="表示する競馬場をカンマ区切りで指定(例: 東京,京都)")
+    parser.add_argument("--exclude-classes", type=_csv_set, default=set(),
+                        help="除外するクラスをカンマ区切りで指定(例: 1勝クラス)")
+    parser.add_argument("--include-below-100", action="store_true",
+                        help="回収率100%以下の条件も含める(100%超は表示側で強調)")
     args = parser.parse_args()
 
-    payload = build_payload(args.input)
+    payload = build_payload(
+        args.input,
+        tracks=args.tracks,
+        exclude_classes=args.exclude_classes,
+        include_below_threshold=args.include_below_100,
+    )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Wrote {len(payload['conditions'])} conditions to {args.output}")
