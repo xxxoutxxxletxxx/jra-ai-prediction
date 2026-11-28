@@ -95,11 +95,48 @@
     list.appendChild(row);
   }
 
+  function distanceMatches(conditionDistance, raceDistance) {
+    var exact = /^(\d+)m$/.exec(conditionDistance);
+    if (exact) return Number(exact[1]) === Number(raceDistance);
+    if (conditionDistance === "1000m以下") return raceDistance <= 1000;
+    if (conditionDistance === "1150m") return raceDistance > 1000 && raceDistance <= 1150;
+    if (conditionDistance === "1200〜1600m") return raceDistance > 1150 && raceDistance <= 1600;
+    if (conditionDistance === "1700m") return raceDistance > 1600 && raceDistance <= 1700;
+    if (conditionDistance === "1800〜2500m") return raceDistance > 1700 && raceDistance <= 2500;
+    if (conditionDistance === "2600m以上") return raceDistance > 2500;
+    return false;
+  }
+
+  function hasHighRoiCondition(track, race) {
+    if (!conditionsData || !race.race_class_name || !race.distance_m) return false;
+    var threshold = Number(conditionsData.highlight_roi_pct) || 100;
+    var going = race.published_going == null ? null :
+      (Number(race.published_going) === 1 ? "良" : "良以外");
+    return conditionsData.conditions.some(function (condition) {
+      return condition.class === race.race_class_name &&
+        condition.track === track.name &&
+        condition.surface === race.surface &&
+        distanceMatches(condition.distance, race.distance_m) &&
+        (!going || condition.going === going) &&
+        Number(condition.win_roi_pct) > threshold;
+    });
+  }
+
   function renderRace(track, race) {
     var card = element("article", "rv-race-card");
     var heading = element("div", "rv-race-heading");
-    heading.appendChild(element("span", "", track.name + " " + race.race_num + "R" +
-      (race.race_name ? " " + race.race_name : "")));
+    heading.appendChild(element("span", "", track.name + " " + race.race_num + "R"));
+    if (race.race_name) {
+      var raceName = race.race_name;
+      if (race.age_label && race.race_class_name) {
+        raceName += "（" + race.age_label + race.race_class_name + "）";
+      }
+      heading.appendChild(element(
+        "span",
+        "rv-race-name" + (hasHighRoiCondition(track, race) ? " rv-race-name-positive" : ""),
+        raceName
+      ));
+    }
     var conditions = race.distance_m ? race.distance_m + "m " + race.surface : "";
     heading.appendChild(element("span", "rv-race-conditions", conditions));
     card.appendChild(heading);
@@ -379,13 +416,7 @@
           throw new Error("Invalid RACEVERSE condition data");
         }
         conditionsData = payload;
-        if (data) {
-          var dateEntry = data.dates.find(function (entry) { return entry.date === selectedDate; });
-          var track = dateEntry && dateEntry.tracks.find(function (entry) {
-            return entry.code === selectedTrack;
-          });
-          renderConditions(payload, track && track.name);
-        }
+        if (data) render();
       })
       .catch(function (error) {
         document.getElementById("rvConditionNote").textContent =
