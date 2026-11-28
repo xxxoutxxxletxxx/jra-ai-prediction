@@ -7,6 +7,7 @@
   var selectedDate;
   var selectedTrack;
   var selectedGoing = "good";
+  var conditionsData;
   var script = document.currentScript;
   var predictionsUrl = script && script.getAttribute("data-predictions-url") ||
     "data/raceverse/latest.json";
@@ -212,6 +213,7 @@
       return;
     }
     renderGoings(track);
+    if (conditionsData) renderConditions(conditionsData, track.name);
     track.races.forEach(function (race) {
       list.appendChild(renderRace(track, race));
     });
@@ -224,20 +226,28 @@
     console.error("Failed to load RACEVERSE predictions:", error);
   }
 
-  function renderConditions(payload) {
+  function renderConditions(payload, selectedTrackName) {
     var note = document.getElementById("rvConditionNote");
     var container = document.getElementById("rvConditionTable");
     clear(container);
+    var title = document.getElementById("rvConditionTitle");
+    var conditions = payload.conditions.filter(function (condition) {
+      return !selectedTrackName || condition.track === selectedTrackName;
+    });
     var threshold = Number(payload.highlight_roi_pct) || 100;
+    if (title) {
+      title.textContent = "formation：" +
+        (selectedTrackName || "競馬場") + "の条件別成績";
+    }
     note.textContent = "評価期間: " + payload.evaluation_period +
-      " ・ 各方式の複合条件から" + payload.minimum_bets +
+      " ・ クラス・芝ダート・距離・馬場の組み合わせを表示（" + payload.minimum_bets +
       "件以上(重賞G1〜G3は" + (payload.minimum_bets_graded || payload.minimum_bets) +
-      "件以上)のformation条件を表示。件数が少ない条件ほど偶然の影響が大きくなります。クラスはレース名・GradeCDに基づく実クラス名です。" +
+      "件以上）。対象クラスは2勝クラス以上、距離は実距離単位です。件数が少ない条件ほど偶然の影響が大きくなります。クラスはレース名・GradeCDに基づく実クラス名です。" +
       "回収率は確定払戻を使った事後集計で、多数の条件の探索による偏りがあります。将来の利益を保証しません。" +
-      (payload.tracks ? " 対象競馬場: " + payload.tracks.join("・") + "。" : "") +
+      (selectedTrackName ? " 対象競馬場: " + selectedTrackName + "。" : "") +
       (payload.highlight_roi_pct ? " 回収率" + threshold + "%超の条件は色付きで強調しています。" : "");
 
-    if (!payload.conditions.length) {
+    if (!conditions.length) {
       container.appendChild(element("p", "rv-condition-empty", "条件に該当するデータはありません。"));
       return;
     }
@@ -245,7 +255,7 @@
     var table = element("table", "rv-condition-table");
     var head = element("thead");
     var headerRow = element("tr");
-    ["クラス", "競馬場", "芝/ダ", "距離", "馬場", "件数", "単勝回収率", "前半", "後半"]
+    ["クラス", "競馬場", "芝/ダ", "距離", "馬場", "件数", "単勝的中", "的中率", "単勝回収率", "前半", "後半"]
       .forEach(function (label) {
         var header = element("th", "", label);
         header.scope = "col";
@@ -255,7 +265,7 @@
     table.appendChild(head);
 
     var body = element("tbody");
-    payload.conditions.forEach(function (condition) {
+    conditions.forEach(function (condition) {
       var roiValue = Number(condition.win_roi_pct);
       var over = roiValue > threshold;
       var row = element("tr", over ? "rv-condition-over" : "");
@@ -265,7 +275,9 @@
         condition.surface,
         condition.distance,
         condition.going,
-        Number(condition.bets).toLocaleString("ja-JP")
+        Number(condition.bets).toLocaleString("ja-JP"),
+        Number(condition.win_hits).toLocaleString("ja-JP"),
+        Number(condition.win_hit_rate_pct).toFixed(1) + "%"
       ].forEach(function (value) {
         row.appendChild(element("td", "", String(value)));
       });
@@ -295,7 +307,14 @@
         if (!payload || !Array.isArray(payload.conditions) || !payload.evaluation_period) {
           throw new Error("Invalid RACEVERSE condition data");
         }
-        renderConditions(payload);
+        conditionsData = payload;
+        if (data) {
+          var dateEntry = data.dates.find(function (entry) { return entry.date === selectedDate; });
+          var track = dateEntry && dateEntry.tracks.find(function (entry) {
+            return entry.code === selectedTrack;
+          });
+          renderConditions(payload, track && track.name);
+        }
       })
       .catch(function (error) {
         document.getElementById("rvConditionNote").textContent =

@@ -20,6 +20,8 @@ REQUIRED_COLUMNS = {
     "model",
     *CONDITION_COLUMNS,
     "bets",
+    "win_hits",
+    "win_hit_rate_pct",
     "win_roi_pct",
     "win_roi_first_half_pct",
     "win_roi_second_half_pct",
@@ -47,7 +49,10 @@ def build_payload(
     tracks: set[str] | None = None,
     exclude_classes: set[str] | None = None,
     include_below_threshold: bool = False,
+    minimum_bets: int | None = None,
 ) -> dict:
+    if minimum_bets is not None and minimum_bets < 1:
+        raise ValueError("minimum_bets must be at least 1")
     conditions = []
     with input_path.open(encoding="utf-8-sig", newline="") as csv_file:
         reader = csv.DictReader(csv_file)
@@ -60,10 +65,19 @@ def build_payload(
                 bets = int(row["bets"])
             except ValueError as exc:
                 raise ValueError(f"Invalid bets on CSV line {line_number}: {row['bets']!r}") from exc
+            try:
+                win_hits = int(row["win_hits"])
+            except ValueError as exc:
+                raise ValueError(f"Invalid win_hits on CSV line {line_number}: {row['win_hits']!r}") from exc
+            hit_rate = _number(row["win_hit_rate_pct"], "win_hit_rate_pct", line_number)
+            if hit_rate is None:
+                raise ValueError(f"Missing win_hit_rate_pct on CSV line {line_number}")
             roi = _number(row["win_roi_pct"], "win_roi_pct", line_number)
             if roi is None:
                 raise ValueError(f"Missing win_roi_pct on CSV line {line_number}")
-            minimum = MIN_BETS_GRADED if row["クラス"].strip() in GRADED_CLASSES else MIN_BETS
+            minimum = minimum_bets or (
+                MIN_BETS_GRADED if row["クラス"].strip() in GRADED_CLASSES else MIN_BETS
+            )
             if bets < minimum or (roi <= 100 and not include_below_threshold):
                 continue
 
@@ -86,6 +100,8 @@ def build_payload(
                     "distance": values["距離"],
                     "going": values["馬場"],
                     "bets": bets,
+                    "win_hits": win_hits,
+                    "win_hit_rate_pct": hit_rate,
                     "win_roi_pct": roi,
                     "win_roi_first_half_pct": _number(
                         row["win_roi_first_half_pct"], "win_roi_first_half_pct", line_number
@@ -110,8 +126,8 @@ def build_payload(
     )
     payload = {
         "evaluation_period": "2021年9月〜2026年8月",
-        "minimum_bets": MIN_BETS,
-        "minimum_bets_graded": MIN_BETS_GRADED,
+        "minimum_bets": minimum_bets or MIN_BETS,
+        "minimum_bets_graded": minimum_bets or MIN_BETS_GRADED,
         "highlight_roi_pct": 100,
         "conditions": conditions,
     }
@@ -134,6 +150,8 @@ def main() -> None:
                         help="除外するクラスをカンマ区切りで指定(例: 1勝クラス)")
     parser.add_argument("--include-below-100", action="store_true",
                         help="回収率100%以下の条件も含める(100%超は表示側で強調)")
+    parser.add_argument("--minimum-bets", type=int, default=None,
+                        help="条件を掲載する最低件数(指定時は全クラスに適用)")
     args = parser.parse_args()
 
     payload = build_payload(
@@ -141,6 +159,7 @@ def main() -> None:
         tracks=args.tracks,
         exclude_classes=args.exclude_classes,
         include_below_threshold=args.include_below_100,
+        minimum_bets=args.minimum_bets,
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
