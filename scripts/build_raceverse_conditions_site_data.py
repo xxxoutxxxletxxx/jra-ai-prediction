@@ -22,6 +22,7 @@ REQUIRED_COLUMNS = {
     "bets",
     "win_hits",
     "win_hit_rate_pct",
+    "place_hit_rate_pct",
     "win_roi_pct",
     "place_roi_pct",
     "win_roi_first_half_pct",
@@ -125,6 +126,9 @@ def build_payload(
             hit_rate = _number(row["win_hit_rate_pct"], "win_hit_rate_pct", line_number)
             if hit_rate is None:
                 raise ValueError(f"Missing win_hit_rate_pct on CSV line {line_number}")
+            place_hit_rate = _number(row["place_hit_rate_pct"], "place_hit_rate_pct", line_number)
+            if place_hit_rate is None:
+                raise ValueError(f"Missing place_hit_rate_pct on CSV line {line_number}")
             roi = _number(row["win_roi_pct"], "win_roi_pct", line_number)
             if roi is None:
                 raise ValueError(f"Missing win_roi_pct on CSV line {line_number}")
@@ -165,6 +169,7 @@ def build_payload(
                     "bets": bets,
                     "win_hits": win_hits,
                     "win_hit_rate_pct": hit_rate,
+                    "place_hit_rate_pct": place_hit_rate,
                     "win_roi_pct": roi,
                     "place_roi_pct": place_roi,
                     "yearly": yearly,

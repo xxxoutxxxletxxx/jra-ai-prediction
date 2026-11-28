@@ -244,7 +244,6 @@
       "件以上(重賞G1〜G3は" + (payload.minimum_bets_graded || payload.minimum_bets) +
       "件以上）。対象クラスは2勝クラス以上、距離は実距離単位です。件数が少ない条件ほど偶然の影響が大きくなります。クラスはレース名・GradeCDに基づく実クラス名です。" +
       "回収率は確定払戻を使った事後集計で、多数の条件の探索による偏りがあります。将来の利益を保証しません。" +
-      (selectedTrackName ? " 対象競馬場: " + selectedTrackName + "。" : "") +
       (payload.highlight_roi_pct ? " 回収率" + threshold + "%超の条件は色付きで強調しています。" : "");
 
     if (!conditions.length) {
@@ -255,7 +254,7 @@
     var table = element("table", "rv-condition-table");
     var head = element("thead");
     var headerRow = element("tr");
-    ["クラス", "競馬場", "芝/ダ", "距離", "馬場", "件数", "単勝的中", "的中率", "単勝回収率", "複勝回収率"]
+    ["クラス", "芝/ダ", "距離", "馬場", "件数", "単勝的中率", "複勝的中率", "単勝回収率", "複勝回収率"]
       .forEach(function (label) {
         var header = element("th", "", label);
         header.scope = "col";
@@ -271,13 +270,12 @@
       var row = element("tr", over ? "rv-condition-over" : "");
       [
         condition.class,
-        condition.track,
         condition.surface,
         condition.distance,
         condition.going,
         Number(condition.bets).toLocaleString("ja-JP"),
-        Number(condition.win_hits).toLocaleString("ja-JP"),
-        Number(condition.win_hit_rate_pct).toFixed(1) + "%"
+        Number(condition.win_hit_rate_pct).toFixed(1) + "%",
+        Number(condition.place_hit_rate_pct).toFixed(1) + "%"
       ].forEach(function (value) {
         row.appendChild(element("td", "", String(value)));
       });
@@ -321,7 +319,7 @@
     var heading = element(
       "h2",
       "",
-      condition.class + "・" + condition.track + "・" + condition.surface + " " +
+      condition.class + "・" + condition.surface + " " +
         condition.distance + "・" + condition.going + "の年別成績"
     );
     dialog.appendChild(heading);
