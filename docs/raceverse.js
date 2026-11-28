@@ -255,7 +255,7 @@
     var table = element("table", "rv-condition-table");
     var head = element("thead");
     var headerRow = element("tr");
-    ["クラス", "競馬場", "芝/ダ", "距離", "馬場", "件数", "単勝的中", "的中率", "単勝回収率", "複勝回収率", "前半", "後半"]
+    ["クラス", "競馬場", "芝/ダ", "距離", "馬場", "件数", "単勝的中", "的中率", "単勝回収率", "複勝回収率"]
       .forEach(function (label) {
         var header = element("th", "", label);
         header.scope = "col";
@@ -288,10 +288,6 @@
       var placeRoiCell = element("td", placeRoi > threshold ? "rv-roi-positive" : "");
       placeRoiCell.appendChild(roiButton(condition, "place_roi_pct", "複勝回収率"));
       row.appendChild(placeRoiCell);
-      ["win_roi_first_half_pct", "win_roi_second_half_pct"].forEach(function (key) {
-        var value = condition[key];
-        row.appendChild(element("td", "", value == null ? "—" : Number(value).toFixed(1) + "%"));
-      });
       body.appendChild(row);
     });
     table.appendChild(body);
