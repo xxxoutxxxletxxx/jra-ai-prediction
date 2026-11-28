@@ -187,10 +187,10 @@ class SiteScenarioPayloadTest(unittest.TestCase):
             self._make_db(db_path)
             race_id = "2026-1025-05-04-04-01"
             probabilities = {
-                1: [0.7, 0.3],
-                2: [0.6, 0.4],
-                3: [0.4, 0.6],
-                4: [0.3, 0.7],
+                1: [0.22, 0.18, 0.15, 0.13, 0.11, 0.09, 0.07, 0.05],
+                2: [0.17, 0.23, 0.15, 0.13, 0.11, 0.09, 0.07, 0.05],
+                3: [0.12, 0.15, 0.22, 0.14, 0.12, 0.10, 0.08, 0.07],
+                4: [0.08, 0.12, 0.15, 0.23, 0.14, 0.10, 0.10, 0.08],
             }
             for going, probs in probabilities.items():
                 payload = {
@@ -206,7 +206,7 @@ class SiteScenarioPayloadTest(unittest.TestCase):
                     },
                     "horses": [
                         {"umaban": number, "horse_name": f"Horse {number}", "win_probability_raw": p,
-                         "win_probability_calibrated": p, "top3_probability": p}
+                         "win_probability_calibrated": p, "place_probability": p * 3, "top3_probability": p * 3}
                         for number, p in enumerate(probs, start=1)
                     ],
                 }
@@ -218,8 +218,11 @@ class SiteScenarioPayloadTest(unittest.TestCase):
             self.assertEqual(set(race["going_scenarios"]), {"good", "yielding", "soft", "heavy"})
             self.assertTrue(race["scenario_favorite_changes"])
             self.assertIsNone(race["published_going"])
-            self.assertEqual(race["horses"][0]["going_probabilities"]["good"], 0.7)
-            self.assertEqual(race["horses"][1]["going_probabilities"]["heavy"], 0.7)
+            horses = {horse["umaban"]: horse for horse in race["horses"]}
+            self.assertEqual(horses[1]["going_probabilities"]["good"], 0.22)
+            self.assertEqual(horses[4]["going_probabilities"]["heavy"], 0.23)
+            self.assertAlmostEqual(horses[1]["going_place_probabilities"]["good"], 0.66)
+            self.assertAlmostEqual(horses[4]["going_place_probabilities"]["heavy"], 0.69)
 
     def test_confirmed_race_keeps_only_actual_going_probability(self):
         with tempfile.TemporaryDirectory() as temporary:

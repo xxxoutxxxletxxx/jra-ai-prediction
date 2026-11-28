@@ -6,8 +6,9 @@ from raceverse.config import RaceverseConfig
 from raceverse.formation_sampler import arrange_formation
 from raceverse.pace_features import pace_features
 from raceverse.pace_impact import formation_from_actual_q
+from raceverse.reports import result_to_json
 from raceverse.schemas import Formation
-from raceverse.simulator import check_invariants, simulate_race
+from raceverse.simulator import _zero_base_abilities, check_invariants, simulate_race
 from raceverse_fixtures import make_bundle, make_ctx, make_snapshot
 
 
@@ -95,6 +96,45 @@ class SimulationInvariantsTest(unittest.TestCase):
         self.assertEqual(r.race["winning_time_status"], "unavailable")
         self.assertNotIn("expected_winning_time_sec", r.race)
         self.assertAlmostEqual(r.horses["win_probability"].sum(), 1.0)
+
+    def test_ability_scores_are_zero_based_without_mutating_the_context(self):
+        ctx = make_ctx(n=6, seed=7)
+        ctx.ability_extra = np.array([
+            [0.4, 0.9],
+            [0.2, 0.5],
+            [0.7, 0.1],
+            [0.3, 0.6],
+            [0.6, 0.8],
+            [0.1, 0.3],
+        ])
+        ctx.ability_extra_names = ("early", "closing")
+        original_ability = ctx.ability.copy()
+        original_extra = ctx.ability_extra.copy()
+
+        normalized = _zero_base_abilities(ctx)
+        result = self._run(ctx=ctx, n=100)
+
+        self.assertAlmostEqual(float(np.nanmin(normalized.ability)), 0.0)
+        self.assertAlmostEqual(float(np.nanmin(normalized.closing_skill)), 0.0)
+        np.testing.assert_allclose(normalized.ability_extra.min(axis=0), [0.0, 0.0])
+        self.assertAlmostEqual(float(np.nanmin(result.horses["ability_score"])), 0.0)
+        np.testing.assert_array_equal(ctx.ability, original_ability)
+        np.testing.assert_array_equal(ctx.ability_extra, original_extra)
+
+    def test_place_probability_uses_simulated_jra_place_slots_and_is_serialized(self):
+        for n, place_slots in ((5, 2), (8, 3)):
+            with self.subTest(n=n):
+                result = self._run(ctx=make_ctx(n=n, seed=n), n=300)
+                expected = (result.samples["ranks"] < place_slots).mean(axis=0)
+                np.testing.assert_array_equal(result.horses["place_probability"].to_numpy(), expected)
+                payload = result_to_json(result)
+                self.assertEqual(
+                    [horse["place_probability"] for horse in payload["horses"]],
+                    expected.tolist(),
+                )
+
+        result = self._run(ctx=make_ctx(n=4, seed=4), n=100)
+        self.assertTrue(result.horses["place_probability"].isna().all())
 
     def test_missing_pace_reference_disables_pace_terms_and_warns(self):
         ctx = make_ctx(n=8, seed=6)

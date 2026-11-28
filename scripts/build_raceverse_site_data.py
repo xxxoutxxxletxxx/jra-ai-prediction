@@ -135,6 +135,7 @@ def build_payload(report_dir: Path, db_path: Path) -> dict:
         pace = race.get("pace_display_probabilities") or {}
         likely_pace = max(pace, key=pace.get) if pace else None
         horses = []
+        runner_count = len(payload["horses"])
         for horse in payload["horses"]:
             probability = horse.get("win_probability_calibrated")
             if probability is None:
@@ -142,6 +143,15 @@ def build_payload(report_dir: Path, db_path: Path) -> dict:
             probability = float(probability)
             if not 0 <= probability <= 1:
                 raise ValueError(f"Invalid win probability for {race_id}/{horse.get('umaban')}")
+            if "place_probability" in horse:
+                place_probability = horse["place_probability"]
+            else:
+                place_key = "top3_probability" if runner_count >= 8 else "top2_probability" if runner_count >= 5 else None
+                place_probability = horse.get(place_key) if place_key else None
+            if place_probability is not None:
+                place_probability = float(place_probability)
+                if not 0 <= place_probability <= 1:
+                    raise ValueError(f"Invalid place probability for {race_id}/{horse.get('umaban')}")
             name = str(horse.get("horse_name") or "").strip()
             if not name:
                 raise ValueError(f"Missing horse name for {race_id}/{horse.get('umaban')}")
@@ -149,6 +159,7 @@ def build_payload(report_dir: Path, db_path: Path) -> dict:
                 "umaban": int(horse["umaban"]),
                 "name": name,
                 "win_probability": probability,
+                "place_probability": place_probability,
                 "top3_probability": float(horse["top3_probability"]),
             })
         horses.sort(key=lambda horse: (-horse["win_probability"], horse["umaban"]))
@@ -186,13 +197,16 @@ def build_payload(report_dir: Path, db_path: Path) -> dict:
             if existing is None:
                 race_entry["going_scenarios"] = {}
                 race_entry["_scenario_probabilities"] = {}
+                race_entry["_scenario_place_probabilities"] = {}
                 track_races[race_num] = race_entry
                 existing = race_entry
             if scenario in existing["going_scenarios"]:
                 raise ValueError(f"Duplicate going scenario for {race_id}: {scenario}")
             probs = {}
+            place_probs = {}
             for horse in horses:
                 probs[horse["umaban"]] = horse["win_probability"]
+                place_probs[horse["umaban"]] = horse["place_probability"]
             if abs(sum(probs.values()) - 1.0) > 1e-6:
                 raise ValueError(f"Going probabilities do not sum to 1 for {race_id}/{scenario}")
             previous_runners = existing.get("_scenario_runner_numbers")
@@ -204,11 +218,13 @@ def build_payload(report_dir: Path, db_path: Path) -> dict:
                 "top_umaban": max(probs, key=lambda number: (probs[number], -number)),
             }
             existing["_scenario_probabilities"][GOING_KEYS[scenario]] = probs
+            existing["_scenario_place_probabilities"][GOING_KEYS[scenario]] = place_probs
 
     for date_tracks in grouped.values():
         for track_races in date_tracks.values():
             for race in track_races.values():
                 scenario_probabilities = race.pop("_scenario_probabilities", None)
+                scenario_place_probabilities = race.pop("_scenario_place_probabilities", None)
                 race.pop("_scenario_runner_numbers", None)
                 if scenario_probabilities is None:
                     if race.get("published_going") is not None:
@@ -222,6 +238,10 @@ def build_payload(report_dir: Path, db_path: Path) -> dict:
                 for horse in race["horses"]:
                     horse["going_probabilities"] = {
                         key: scenario_probabilities[key].get(horse["umaban"])
+                        for key in GOING_KEYS.values()
+                    }
+                    horse["going_place_probabilities"] = {
+                        key: scenario_place_probabilities[key].get(horse["umaban"])
                         for key in GOING_KEYS.values()
                     }
                 race["horses"].sort(

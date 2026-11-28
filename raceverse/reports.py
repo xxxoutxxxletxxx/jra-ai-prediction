@@ -37,6 +37,7 @@ def result_to_json(result: SimulationResult, horse_names: Optional[Dict[str, str
             "horse_id": row["horse_id"], "umaban": int(row["umaban"]),
             "ability_score": _clean(row["ability_score"]),
             "win_probability_raw": _clean(row["win_probability"]),
+            "place_probability": _clean(row["place_probability"]),
             "top2_probability": _clean(row["top2_probability"]), "top3_probability": _clean(row["top3_probability"]),
             "finish_position_distribution": row["finish_position_distribution"],
             "conditional_win_probability_by_display_pace": {n: _clean(row[f"win_prob_{n}"]) for n in PACE_BUCKETS},
@@ -80,15 +81,16 @@ def race_markdown(result: SimulationResult, horse_names: Optional[Dict[str, str]
         lines.append("- 決着時計: unavailable")
     for w in r.get("warnings", []):
         lines.append(f"- 警告: {w}")
-    lines += ["", "| 馬番 | 馬 | 能力指標 | 勝率(生) | 勝率(校正) | 複勝圏 | 逃げ確率 | 平均序盤位置 | 予測時計 | 既存AI勝率 |", "|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    lines += ["", "| 馬番 | 馬 | 能力指標 | 勝率(生) | 勝率(校正) | 複勝率 | 逃げ確率 | 平均序盤位置 | 予測時計 | 既存AI勝率 |", "|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
     horses = result.horses.reset_index(drop=True)
     for i, row in horses.sort_values("win_probability", ascending=False).iterrows():
         name = (horse_names or {}).get(row["horse_id"], row["horse_id"])
         cal = f"{calibrated.iloc[i] * 100:.1f}%" if calibrated is not None else "-"
         rk = f"{ranker_probability[row['horse_id']] * 100:.1f}%" if ranker_probability and row["horse_id"] in ranker_probability else "-"
         t = f"{row['mean_horse_time_sec']:.1f}" if "mean_horse_time_sec" in row else "-"
+        place = f"{row['place_probability'] * 100:.1f}%" if np.isfinite(row["place_probability"]) else "-"
         lines.append(f"| {int(row['umaban'])} | {name} | {row['ability_score']:.2f} | {row['win_probability'] * 100:.1f}% | {cal} | "
-                     f"{row['top3_probability'] * 100:.1f}% | {row['lead_probability'] * 100:.1f}% | {row['mean_early_position']:.2f} | {t} | {rk} |")
+                     f"{place} | {row['lead_probability'] * 100:.1f}% | {row['mean_early_position']:.2f} | {t} | {rk} |")
     lines += ["", "注: 勝率(校正)は直前の実績に基づく温度校正後。能力指標は既存Rankerのraw score。10,000回の試行が確率の正確さを保証するわけではない。"]
     return "\n".join(lines) + "\n"
 

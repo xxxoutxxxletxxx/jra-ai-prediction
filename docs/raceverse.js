@@ -33,6 +33,10 @@
     return isFinite(number) ? (number * 100).toFixed(1) + "%" : "未取得";
   }
 
+  function placePercent(value) {
+    return value == null || !isFinite(Number(value)) ? "対象外" : percent(value);
+  }
+
   function clear(node) {
     while (node.firstChild) node.removeChild(node.firstChild);
   }
@@ -91,7 +95,8 @@
     row.appendChild(element("span", "rv-mark", marks[rank - 1] || String(rank)));
     row.appendChild(element("span", "rv-number", String(horse.umaban)));
     row.appendChild(element("span", "rv-horse-name", horse.name));
-    row.appendChild(element("span", "rv-probability", percent(horse.win_probability)));
+    row.appendChild(element("span", "rv-probability", "勝率 " + percent(horse.win_probability)));
+    row.appendChild(element("span", "rv-place-probability", "複勝率 " + placePercent(horse.place_probability)));
     list.appendChild(row);
   }
 
@@ -168,7 +173,7 @@
       var table = element("table", "rv-going-table");
       var head = element("thead");
       var headerRow = element("tr");
-      ["馬番", "馬名", selectedColumn.label].forEach(function (label, index) {
+      ["馬番", "馬名", selectedColumn.label + " 勝率", "複勝率"].forEach(function (label, index) {
         var header = element("th", index === 2 && race.published_going === selectedColumn.code
           ? "rv-going-published" : "", label);
         header.scope = "col";
@@ -195,6 +200,11 @@
         if (race.published_going === selectedColumn.code) cell.classList.add("rv-going-published");
         cell.textContent = percent(horse.going_probabilities[selectedGoing]);
         row.appendChild(cell);
+        row.appendChild(element(
+          "td",
+          "rv-going-place-probability",
+          placePercent(horse.going_place_probabilities && horse.going_place_probabilities[selectedGoing])
+        ));
         body.appendChild(row);
       });
       table.appendChild(body);

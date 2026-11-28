@@ -9,7 +9,7 @@
 from __future__ import annotations
 
 import zlib
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Dict, List, Optional
 
 import numpy as np
@@ -28,6 +28,28 @@ from raceverse.winning_time_model import FORMATION_COLUMNS, time_features
 
 def race_rng(seed: int, race_id: str) -> np.random.Generator:
     return np.random.default_rng([seed, zlib.crc32(race_id.encode("utf-8"))])
+
+
+def _zero_base(values: np.ndarray) -> np.ndarray:
+    result = np.asarray(values, dtype=float).copy()
+    known = np.isfinite(result)
+    if known.any():
+        result[known] -= result[known].min()
+    return result
+
+
+def _zero_base_abilities(ctx: RaceContext) -> RaceContext:
+    ability_extra = ctx.ability_extra
+    if ability_extra is not None:
+        ability_extra = np.asarray(ability_extra, dtype=float).copy()
+        for column in range(ability_extra.shape[1]):
+            ability_extra[:, column] = _zero_base(ability_extra[:, column])
+    return replace(
+        ctx,
+        ability=_zero_base(ctx.ability),
+        closing_skill=_zero_base(ctx.closing_skill),
+        ability_extra=ability_extra,
+    )
 
 
 @dataclass
@@ -55,6 +77,7 @@ def simulate_race(
 ) -> SimulationResult:
     if perf_level not in PERF_LEVELS:
         raise ValueError(f"unsupported RACEVERSE performance level: {perf_level}")
+    ctx = _zero_base_abilities(ctx)
     s = int(n_sims or cfg.n_simulations)
     seed = cfg.random_seed if seed is None else seed
     rng = race_rng(seed, ctx.race_id)
@@ -142,6 +165,7 @@ def _summarize(ctx, form, ranks, horse_time, win_time, pace_delta, mu_delta, ear
     horses = pd.DataFrame({
         "race_id": ctx.race_id, "horse_id": ctx.horse_ids, "umaban": ctx.umaban,
         "ability_score": ctx.ability, "win_probability": win.mean(axis=0),
+        "place_probability": _place_probability(ranks),
         "top2_probability": (ranks <= 1).mean(axis=0), "top3_probability": (ranks <= 2).mean(axis=0),
         "mean_finish_position": (ranks + 1).mean(axis=0),
         "mean_early_position": form.q_adj.mean(axis=0), "mean_lateral_slot": form.lateral_slot.mean(axis=0),
@@ -193,6 +217,14 @@ def _summarize(ctx, form, ranks, horse_time, win_time, pace_delta, mu_delta, ear
             "reference_race_ids": track.reference_race_ids,
         }
     return SimulationResult(ctx.race_id, s, seed, perf_level, horses, race, warnings)
+
+
+def _place_probability(ranks: np.ndarray) -> np.ndarray:
+    n_runners = ranks.shape[1]
+    place_slots = 3 if n_runners >= 8 else 2 if n_runners >= 5 else 0
+    if place_slots == 0:
+        return np.full(n_runners, np.nan)
+    return (ranks < place_slots).mean(axis=0)
 
 
 def check_invariants(result: SimulationResult, atol: float = 1e-9) -> Dict[str, bool]:

@@ -126,6 +126,18 @@
   width: 84px;
 }
 
+.rv-going-table th:nth-last-child(2),
+.rv-going-table td:nth-last-child(2) {
+  width: 84px;
+}
+
+.rv-going-place-probability,
+.rv-place-probability {
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .rv-going-table .rv-horse-name {
   max-width: 180px;
   overflow: hidden;
@@ -154,7 +166,7 @@
   align-items: center;
   display: grid;
   gap: 8px;
-  grid-template-columns: 26px 34px minmax(0, 1fr) auto;
+  grid-template-columns: 26px 34px minmax(0, 1fr) auto auto;
   min-width: 0;
 }
 
