@@ -1,7 +1,7 @@
-"""既存Ranker(86特徴量・LGBMRanker)の能力指標を読み取り専用で取得するアダプタ。
+"""既存Rankerの能力指標を読み取り専用で取得するアダプタ。
 
-能力指標 `ability_score` = 既存Rankerの raw score(`ranker_score`)。値の大きいほど強い。
-秒や勝率として直接解釈しない。既存の学習・予測コードには一切変更を加えず、関数を呼び出すだけ。
+履歴OOFはRankerのraw score、未開催レースは校正済み勝率のlog scoreを能力指標として使う。
+どちらも値が大きいほど強い。既存の学習・予測コードには一切変更を加えず、関数を呼び出すだけ。
 
 過去レースの能力値は、月次Walk-Forwardで「その月より前のデータだけで学習したモデル」の
 予測値(OOF)に限る。全期間学習済みモデルによる過去への当てはめは使わない。
@@ -13,6 +13,7 @@ import argparse
 import logging
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from raceverse.periods import floor_timestamp, period_range
@@ -123,14 +124,20 @@ def load_ability_table(
 
 
 def load_production_ability(path: Path = PRODUCTION_CSV) -> pd.DataFrame:
-    """未開催レース用。output/predictions.csv(本番Ranker出力)の ranker_score を返す。
+    """未開催レース用。校正済み確率をlog scoreにして返す。
 
+    log(probability)はsoftmax後の温度調整済みscoreとレース内定数分だけ異なるため、
+    海外実績レースの確率温度補正もRACEVERSEの能力値に反映される。
     キーは (race_date, idJyoCD, idRaceNum, Umaban)。race_idにはkaiji/nichijiが必要なため呼び出し側で結合する。
     """
     frame = pd.read_csv(path, dtype={"idJyoCD": str, "idRaceNum": str, "KisyuCode": str})
     frame["idJyoCD"] = frame["idJyoCD"].str.zfill(2)
     frame["idRaceNum"] = frame["idRaceNum"].str.zfill(2)
-    return frame.rename(columns={"ranker_score": "ability_score"})[
+    probabilities = pd.to_numeric(frame["predicted_win_probability"], errors="raise").to_numpy(dtype=float)
+    if not np.isfinite(probabilities).all() or (probabilities <= 0.0).any() or (probabilities > 1.0).any():
+        raise ValueError("本番Rankerの predicted_win_probability は有限の (0, 1] である必要があります")
+    frame["ability_score"] = np.log(probabilities)
+    return frame[
         ["race_date", "idJyoCD", "idRaceNum", "Umaban", "Bamei", "ability_score", "model_train_end_date"]
     ]
 
