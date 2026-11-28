@@ -110,14 +110,13 @@
   function hasHighRoiCondition(track, race) {
     if (!conditionsData || !race.race_class_name || !race.distance_m) return false;
     var threshold = Number(conditionsData.highlight_roi_pct) || 100;
-    var going = race.published_going == null ? null :
-      (Number(race.published_going) === 1 ? "良" : "良以外");
+    var going = selectedGoing === "good" ? "良" : "良以外";
     return conditionsData.conditions.some(function (condition) {
       return condition.class === race.race_class_name &&
         condition.track === track.name &&
         condition.surface === race.surface &&
         distanceMatches(condition.distance, race.distance_m) &&
-        (!going || condition.going === going) &&
+        condition.going === going &&
         Number(condition.win_roi_pct) > threshold;
     });
   }
