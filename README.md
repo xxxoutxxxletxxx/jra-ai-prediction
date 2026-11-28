@@ -67,13 +67,13 @@ RACEVERSEの予測は既存Rankerとは分けて公開します。`raceverse` �
 ```bash
 python3 scripts/build_raceverse_site_data.py
 ```
-出力先は `docs/data/raceverse/latest.json` で、掲載ページは `docs/raceverse.html` です。ページにはformation方式の複合条件別成績を掲載し、競馬場タブの選択に合わせて表示を切り替えます。100%超の回収率は強調表示します。成績データは次のコマンドで `docs/data/raceverse/conditions.json` に生成され、週次公開スクリプトでも更新されます。
+出力先は `docs/data/raceverse/latest.json` で、掲載ページは `docs/raceverse.html` です。ページにはformation方式の複合条件別成績を掲載し、競馬場タブの選択に合わせて表示を切り替えます。単勝・複勝回収率をクリックすると、年ごとの回収率を確認できます。100%超の回収率は強調表示します。成績データは次のコマンドで `docs/data/raceverse/conditions.json` に生成され、週次公開スクリプトでも更新されます。
 未予測件数には、DBにレース情報があっても出馬表が未登録のレースを含めます。条件別成績のクラス欄はレース名・GradeCDに基づく実クラス名（1勝/2勝/3勝クラス、G1/G2/G3など）です。高回収率の条件は確定払戻を使った事後探索の参考値であり、安定した利益を確認した購入ルールではありません。
 `週次予想アップロード.command` は、DB更新時にRanker特徴量キャッシュを再構築し、週次能力指標を実行時点まで追記してから予測します。過去バックテストの既定評価期間は変更しません。
 ```bash
 python3 scripts/build_raceverse_conditions_site_data.py
 ```
-開催日別ページでは、開催競馬場ごとにクラス・芝ダート・実距離・馬場の組み合わせ成績を表示します。少数件数の条件は偶然の影響が大きくなります。
+開催日別ページでは、開催競馬場ごとにクラス・芝ダート・実距離・馬場の組み合わせ成績を表示します。実距離条件の年別成績を作る場合は `scripts/build_raceverse_yearly_condition_data.py --exact-distance --output <年別CSV>` を実行し、そのCSVを `scripts/build_raceverse_conditions_site_data.py --yearly-input <年別CSV>` に渡します。少数件数の条件は偶然の影響が大きくなります。
 
 公開時は `docs/data/raceverse/` のJSON、対象の開催日別HTML、`docs/raceverse.js`、`docs/raceverse.css` を追加してください。条件別成績は確定払戻による事後集計で、将来の利益を保証しません。
 

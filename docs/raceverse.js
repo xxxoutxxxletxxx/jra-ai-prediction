@@ -255,7 +255,7 @@
     var table = element("table", "rv-condition-table");
     var head = element("thead");
     var headerRow = element("tr");
-    ["クラス", "競馬場", "芝/ダ", "距離", "馬場", "件数", "単勝的中", "的中率", "単勝回収率", "前半", "後半"]
+    ["クラス", "競馬場", "芝/ダ", "距離", "馬場", "件数", "単勝的中", "的中率", "単勝回収率", "複勝回収率", "前半", "後半"]
       .forEach(function (label) {
         var header = element("th", "", label);
         header.scope = "col";
@@ -281,10 +281,13 @@
       ].forEach(function (value) {
         row.appendChild(element("td", "", String(value)));
       });
-      var roiCell = element("td", over ? "rv-roi-positive" : "");
-      var roi = element("strong", "", roiValue.toFixed(1) + "%");
-      roiCell.appendChild(roi);
-      row.appendChild(roiCell);
+      var winRoiCell = element("td", over ? "rv-roi-positive" : "");
+      winRoiCell.appendChild(roiButton(condition, "win_roi_pct", "単勝回収率"));
+      row.appendChild(winRoiCell);
+      var placeRoi = Number(condition.place_roi_pct);
+      var placeRoiCell = element("td", placeRoi > threshold ? "rv-roi-positive" : "");
+      placeRoiCell.appendChild(roiButton(condition, "place_roi_pct", "複勝回収率"));
+      row.appendChild(placeRoiCell);
       ["win_roi_first_half_pct", "win_roi_second_half_pct"].forEach(function (key) {
         var value = condition[key];
         row.appendChild(element("td", "", value == null ? "—" : Number(value).toFixed(1) + "%"));
@@ -297,6 +300,75 @@
     container.appendChild(wrapper);
   }
 
+  function roiButton(condition, metric, label) {
+    var value = Number(condition[metric]);
+    var button = element("button", "rv-roi-button", value.toFixed(1) + "%");
+    button.type = "button";
+    button.setAttribute("aria-label", label + " " + value.toFixed(1) + "%、年別成績を表示");
+    button.addEventListener("click", function () {
+      showYearlyResults(condition, label);
+    });
+    return button;
+  }
+
+  function showYearlyResults(condition, selectedMetric) {
+    var dialog = document.getElementById("rvYearlyDialog");
+    if (!dialog) {
+      dialog = element("dialog", "rv-yearly-dialog");
+      dialog.id = "rvYearlyDialog";
+      dialog.addEventListener("click", function (event) {
+        if (event.target === dialog) dialog.close();
+      });
+      document.body.appendChild(dialog);
+    }
+    clear(dialog);
+    var heading = element(
+      "h2",
+      "",
+      condition.class + "・" + condition.track + "・" + condition.surface + " " +
+        condition.distance + "・" + condition.going + "の年別成績"
+    );
+    dialog.appendChild(heading);
+    dialog.appendChild(element(
+      "p",
+      "rv-yearly-dialog-note",
+      selectedMetric + "から表示しています。年別件数と単勝・複勝回収率を掲載します。" +
+        "対象期間: " + conditionsData.evaluation_period + "（初年・最終年は期間内のみ）。"
+    ));
+
+    var close = element("button", "rv-yearly-dialog-close", "閉じる");
+    close.type = "button";
+    close.addEventListener("click", function () { dialog.close(); });
+    dialog.appendChild(close);
+
+    var table = element("table", "rv-yearly-table");
+    var head = element("thead");
+    var header = element("tr");
+    ["年", "件数", "単勝回収率", "複勝回収率"].forEach(function (label) {
+      var cell = element("th", "", label);
+      cell.scope = "col";
+      header.appendChild(cell);
+    });
+    head.appendChild(header);
+    table.appendChild(head);
+    var body = element("tbody");
+    condition.yearly.forEach(function (year) {
+      var row = element("tr");
+      [
+        year.year + "年",
+        Number(year.bets).toLocaleString("ja-JP"),
+        Number(year.win_roi_pct).toFixed(1) + "%",
+        Number(year.place_roi_pct).toFixed(1) + "%"
+      ].forEach(function (value) {
+        row.appendChild(element("td", "", String(value)));
+      });
+      body.appendChild(row);
+    });
+    table.appendChild(body);
+    dialog.appendChild(table);
+    if (typeof dialog.showModal === "function") dialog.showModal();
+  }
+
   function loadConditions() {
     fetch(conditionsUrl, { cache: "no-store" })
       .then(function (response) {
@@ -304,7 +376,12 @@
         return response.json();
       })
       .then(function (payload) {
-        if (!payload || !Array.isArray(payload.conditions) || !payload.evaluation_period) {
+        if (!payload || !Array.isArray(payload.conditions) || !payload.evaluation_period ||
+            payload.conditions.some(function (condition) {
+              return !Array.isArray(condition.yearly) ||
+                !isFinite(Number(condition.win_roi_pct)) ||
+                !isFinite(Number(condition.place_roi_pct));
+            })) {
           throw new Error("Invalid RACEVERSE condition data");
         }
         conditionsData = payload;
