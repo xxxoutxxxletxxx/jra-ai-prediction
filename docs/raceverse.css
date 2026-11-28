@@ -1,3 +1,8 @@
+.site-header,
+.site-footer {
+  text-align: left;
+}
+
 .rv-notice {
   background: var(--bg-card);
   border: 1px solid var(--border);
@@ -37,15 +42,16 @@
   font-size: 0.95rem;
   font-weight: 700;
   gap: 4px 10px;
-  justify-content: space-between;
+  justify-content: flex-start;
   padding: 10px 14px;
 }
 
-.rv-race-name-positive {
+.rv-race-heading-positive {
   background: #19382c;
-  border-radius: 5px;
+}
+
+.rv-race-name-positive {
   color: var(--good);
-  padding: 2px 6px;
 }
 
 .rv-race-conditions,
@@ -94,7 +100,7 @@
 .rv-going-table td {
   border-bottom: 1px solid var(--border);
   padding: 8px 10px;
-  text-align: right;
+  text-align: left;
   white-space: nowrap;
 }
 
@@ -155,7 +161,7 @@
 .rv-mark {
   color: var(--rank1);
   font-weight: 800;
-  text-align: center;
+  text-align: left;
 }
 
 .rv-horse:nth-child(2) .rv-mark { color: var(--rank2); }
@@ -166,7 +172,7 @@
   border-radius: 6px;
   font-weight: 800;
   padding: 3px 7px;
-  text-align: center;
+  text-align: left;
 }
 
 .rv-horse-name {
@@ -232,7 +238,7 @@
 .rv-condition-table td {
   border-bottom: 1px solid var(--border);
   padding: 8px;
-  text-align: right;
+  text-align: left;
   white-space: nowrap;
 }
 
@@ -326,8 +332,12 @@
 .rv-yearly-table td {
   border-bottom: 1px solid var(--border);
   padding: 8px;
-  text-align: right;
+  text-align: left;
   white-space: nowrap;
+}
+
+.page button {
+  text-align: left;
 }
 
 .rv-yearly-table th:first-child,

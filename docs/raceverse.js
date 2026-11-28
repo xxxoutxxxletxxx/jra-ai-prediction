@@ -124,7 +124,8 @@
 
   function renderRace(track, race) {
     var card = element("article", "rv-race-card");
-    var heading = element("div", "rv-race-heading");
+    var highRoi = hasHighRoiCondition(track, race);
+    var heading = element("div", "rv-race-heading" + (highRoi ? " rv-race-heading-positive" : ""));
     heading.appendChild(element("span", "", track.name + " " + race.race_num + "R"));
     if (race.race_name) {
       var raceName = race.race_name;
@@ -133,7 +134,7 @@
       }
       heading.appendChild(element(
         "span",
-        "rv-race-name" + (hasHighRoiCondition(track, race) ? " rv-race-name-positive" : ""),
+        "rv-race-name" + (highRoi ? " rv-race-name-positive" : ""),
         raceName
       ));
     }
