@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -67,6 +67,9 @@ class RaceContext:
     horse_idx: Optional[np.ndarray] = None  # [N] データセット内の馬ID(Pace Impactの参照用)
     wakuban: Optional[np.ndarray] = None    # [N] 枠番(1-8)
     bias: Optional[RaceBias] = None         # コース別の脚質・枠順バイアス(未設定=特徴量は0)
+    formation_shift: Optional[np.ndarray] = None  # [N] 回顧v3 Formation の位置のずれ(+は後方へ)。未設定=補正なし
+    ability_extra: Optional[np.ndarray] = None    # [N,K] 目的別の能力値(週次Rankerが出す0-1スコア)。未設定=多能力の特徴量は0
+    ability_extra_names: Tuple[str, ...] = ()     # ability_extra の列名(early/closing/apt/pace)
 
     @property
     def n(self) -> int:

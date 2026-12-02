@@ -19,6 +19,11 @@ from datetime import datetime
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from raceverse.review.classes import PREDICTION_CLASSES, class_label  # noqa: E402
+
 PREDICTIONS_CSV = PROJECT_ROOT / "output" / "predictions.csv"
 DOCS_DATA_DIR = PROJECT_ROOT / "docs" / "data"
 ARCHIVE_DIR = DOCS_DATA_DIR / "archive"
@@ -33,7 +38,6 @@ JRA_COURSE_NAMES = {
 }
 
 WEEKDAY_JP = ["月", "火", "水", "木", "金", "土", "日"]
-EXCLUDED_RACE_CLASS_CODES = {"005"}
 
 
 def date_label(date_str):
@@ -73,33 +77,37 @@ def load_predictions(csv_path):
 
 
 def exclude_race_classes(rows, db_path=RACE_DB_PATH):
+    """2勝クラス以上の平地だけを残す(1勝クラス・未勝利・新馬を除く)。クラスは GradeCD と JyokenInfoJyokenCD4〜0 から判定する。"""
     date_keys = sorted({row["race_date"].replace("-", "") for row in rows})
     if not date_keys:
         return rows
     placeholders = ",".join("?" for _ in date_keys)
+    code_columns = [f"JyokenInfoJyokenCD{index}" for index in (4, 3, 2, 1, 0)]
     with sqlite3.connect(db_path) as connection:
         columns = {
             row[1] for row in connection.execute("PRAGMA table_info(NL_RA_RACE)")
         }
-        if "JyokenInfoJyokenCD0" not in columns:
-            raise RuntimeError("NL_RA_RACE.JyokenInfoJyokenCD0 がありません")
+        missing = [name for name in ["GradeCD", *code_columns] if name not in columns]
+        if missing:
+            raise RuntimeError(f"NL_RA_RACE.{', '.join(missing)} がありません")
         query = f"""
-            SELECT idYear || idMonthDay, idJyoCD, idRaceNum, JyokenInfoJyokenCD0
+            SELECT idYear || idMonthDay, idJyoCD, idRaceNum, headMakeDate, GradeCD, {', '.join(code_columns)}
             FROM NL_RA_RACE
             WHERE idYear || idMonthDay IN ({placeholders})
+            ORDER BY headMakeDate
         """
-        class_codes = {
-            (date_key, str(track).zfill(2), str(int(race_num))): str(class_code or "").strip()
-            for date_key, track, race_num, class_code in connection.execute(query, date_keys)
-        }
+        eligible = {}
+        for date_key, track, race_num, _, grade, *codes in connection.execute(query, date_keys):
+            label = class_label(str(grade or ""), tuple(str(code or "") for code in codes))
+            eligible[(date_key, str(track).zfill(2), str(int(race_num)))] = label in PREDICTION_CLASSES
 
     kept = []
     for row in rows:
         date_key = datetime.strptime(row["race_date"], "%Y-%m-%d").strftime("%Y%m%d")
         key = (date_key, str(row["idJyoCD"]).zfill(2), str(int(row["idRaceNum"])))
-        if key not in class_codes:
+        if key not in eligible:
             raise ValueError(f"予想レースのクラス情報がDBにありません: {key}")
-        if class_codes[key] not in EXCLUDED_RACE_CLASS_CODES:
+        if eligible[key]:
             kept.append(row)
     return kept
 

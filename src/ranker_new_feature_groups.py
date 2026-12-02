@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from itertools import product
 from typing import Iterable
 
-from .backtest import RANKER_MARGIN_CORRECTION_FEATURES
+from .backtest import RANKER_MARGIN_CORRECTION_FEATURES, RANKER_MARGIN_CORRECTION_FEATURE_COUNT
 
 
 GROUPS: dict[str, tuple[str, ...]] = {
@@ -120,7 +120,7 @@ def validate_catalog(available_features: Iterable[str] | None = None) -> dict:
         "missing_from_source": sorted(experimental - available) if available is not None else [],
         "configuration_count": len(configurations()),
         "ok": (
-            len(BASELINE_FEATURES) == 86
+            len(BASELINE_FEATURES) == RANKER_MARGIN_CORRECTION_FEATURE_COUNT
             and not bloodline
             and not any(feature in BASELINE_FEATURES for feature in experimental)
             and (available is None or experimental <= available)

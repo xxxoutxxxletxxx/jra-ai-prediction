@@ -11,10 +11,10 @@ from src import ranker_walk_forward_backtest as wf
 
 
 class GroupClassificationTest(unittest.TestCase):
-    def test_groups_partition_the_production_86_features(self) -> None:
+    def test_groups_partition_the_production_74_features(self) -> None:
         report = ab.classification_report()
         self.assertTrue(report["ok"], report)
-        self.assertEqual(report["classified_count"], 86)
+        self.assertEqual(report["classified_count"], 74)
         self.assertEqual(ab.mask_to_features(ab.ALL_ON_MASK), ab.PRODUCTION_FEATURES)
 
     def test_every_combination_is_unique_and_non_empty(self) -> None:

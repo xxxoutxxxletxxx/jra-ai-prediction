@@ -164,8 +164,29 @@ COURSE_WAKUBAN_FEATURES = ["course_gate_win_rate", "course_gate_place_rate"]
 # career/recent result-rate feature is admitted here; the original source columns remain in
 # every loaded row for targets and audit reports.
 CLEANUP_F_PLUS_MARGIN_FEATURES = CLEANUP_F_FEATURES + WINNING_MARGIN_LAST5_FEATURES + COURSE_WAKUBAN_FEATURES
-# Descriptive alias used by the dedicated 12-month comparison.
-RANKER_MARGIN_CORRECTION_FEATURES = CLEANUP_F_PLUS_MARGIN_FEATURES
+# Original 86-column set is retained for audit comparisons. The default Ranker
+# uses the 74 columns that remain after removing features unused or nearly
+# unused across the five-year monthly walk-forward.
+RANKER_ORIGINAL_86_FEATURES = list(CLEANUP_F_PLUS_MARGIN_FEATURES)
+RANKER_EXCLUDED_LOW_USE_FEATURES = frozenset({
+    "last1_winner_max_prize_before_target",
+    "max_strong_against_bias_last3",
+    "opponent_history_missing_last3",
+    "strong_against_bias_last1",
+    "strong_against_bias_last2",
+    "strong_against_bias_last3",
+    "last2_winner_max_prize_before_target",
+    "last3_race_first_prize_log",
+    "race_first_prize_log",
+    "last2_race_first_prize_log",
+    "class_matched_sample_count",
+    "last3_winner_max_prize_before_target",
+})
+RANKER_MARGIN_CORRECTION_FEATURES = [
+    feature for feature in RANKER_ORIGINAL_86_FEATURES
+    if feature not in RANKER_EXCLUDED_LOW_USE_FEATURES
+]
+RANKER_MARGIN_CORRECTION_FEATURE_COUNT = 74
 # v2: adds winning_margin/class_matched_* columns; v3 adds blowout-margin-corrected performance features
 # (corrected_margin/effective_rank/blowout_margin_value passthrough columns) and the recent5 winning-margin
 # block; both force cache regeneration.

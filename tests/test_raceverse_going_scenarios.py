@@ -75,7 +75,7 @@ class SiteScenarioPayloadTest(unittest.TestCase):
                     """INSERT INTO NL_RA_RACE (
                            idYear, idMonthDay, idJyoCD, idKaiji, idNichiji, idRaceNum,
                            headDataKubun, headMakeDate, Kyori, TrackCD, RaceInfoRyakusyo10,
-                           TenkoBabaSibaBabaCD, TenkoBabaDirtBabaCD, JyokenInfoJyokenCD0
+                           TenkoBabaSibaBabaCD, TenkoBabaDirtBabaCD, JyokenInfoJyokenCD4
                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     ("2026", "1025", "05", "04", "04", "02", "2", "20261024100000",
                      "1600", "11", "", "0", "0", "005"),
@@ -113,8 +113,9 @@ class SiteScenarioPayloadTest(unittest.TestCase):
                 CREATE TABLE NL_RA_RACE (
                     idYear TEXT, idMonthDay TEXT, idJyoCD TEXT, idKaiji TEXT, idNichiji TEXT, idRaceNum TEXT,
                     headDataKubun TEXT, headMakeDate TEXT, Kyori TEXT, TrackCD TEXT, RaceInfoRyakusyo10 TEXT,
-                    TenkoBabaSibaBabaCD TEXT, TenkoBabaDirtBabaCD TEXT
-                    , JyokenInfoJyokenCD0 TEXT
+                    TenkoBabaSibaBabaCD TEXT, TenkoBabaDirtBabaCD TEXT,
+                    GradeCD TEXT, JyokenInfoJyokenCD0 TEXT, JyokenInfoJyokenCD1 TEXT, JyokenInfoJyokenCD2 TEXT,
+                    JyokenInfoJyokenCD3 TEXT, JyokenInfoJyokenCD4 TEXT
                 )
             """)
             connection.execute("""
@@ -124,9 +125,9 @@ class SiteScenarioPayloadTest(unittest.TestCase):
                 )
             """)
             connection.execute(
-                "INSERT INTO NL_RA_RACE VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO NL_RA_RACE VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 ("2026", "1025", "05", "04", "04", "01", race_status, "20261024100000", "1600", "11", "",
-                 turf_going, "0", "000"),
+                 turf_going, "0", "", "000", "000", "000", "000", "010"),
             )
             connection.execute(
                 "INSERT INTO NL_SE_RACE_UMA VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -146,7 +147,7 @@ class SiteScenarioPayloadTest(unittest.TestCase):
                         """INSERT INTO NL_RA_RACE (
                                idYear, idMonthDay, idJyoCD, idKaiji, idNichiji, idRaceNum,
                                headDataKubun, headMakeDate, Kyori, TrackCD, RaceInfoRyakusyo10,
-                               TenkoBabaSibaBabaCD, TenkoBabaDirtBabaCD, JyokenInfoJyokenCD0
+                               TenkoBabaSibaBabaCD, TenkoBabaDirtBabaCD, JyokenInfoJyokenCD4
                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                         ("2026", "1025", "05", "04", "04", race_num, "2", "20261024100000",
                          "1600", "11", "", "0", "0", condition_code),

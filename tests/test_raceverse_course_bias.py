@@ -7,7 +7,7 @@ import pandas as pd
 from raceverse.config import CourseBiasConfig, RaceverseConfig
 from raceverse.course_bias import (CourseBiasEngine, bias_feature_block, draw_group, pace_bucket, style_from_q,
                                    style_ids)
-from raceverse.performance import GOING_ABILITY_FEATURES, PERF_FEATURES, PERF_LEVELS, level_indices, perf_features
+from raceverse.performance import GOING_ABILITY_FEATURES, MULTI_ABILITY_FEATURES, PERF_FEATURES, PERF_LEVELS, level_indices, perf_features
 from raceverse.simulator import check_invariants, simulate_race
 from raceverse_fixtures import make_bias, make_bundle, make_ctx, make_snapshot
 
@@ -137,7 +137,7 @@ class BiasFeatureTest(unittest.TestCase):
         ctx.bias = make_bias()
         f = perf_features(ctx, q, slot, pace)
         for name in PERF_FEATURES[5:]:
-            if name in GOING_ABILITY_FEATURES:
+            if name in GOING_ABILITY_FEATURES or name in MULTI_ABILITY_FEATURES:
                 continue
             col = f[:, :, PERF_FEATURES.index(name)]
             np.testing.assert_allclose(col.mean(axis=1), 0.0, atol=1e-12)

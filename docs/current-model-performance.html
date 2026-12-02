@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>現行モデルの回収率 | 競馬AI予想</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .performance-card { max-width: 760px; margin: 2rem auto; padding: 1.5rem; }
+    .performance-card table { width: 100%; border-collapse: collapse; }
+    .performance-card th, .performance-card td { padding: .75rem; border-bottom: 1px solid #ddd; text-align: left; }
+    .performance-roi { font-size: 2rem; font-weight: 700; }
+    .performance-note { line-height: 1.7; }
+  </style>
+</head>
+<body>
+<div class="page">
+  <header class="site-header">
+    <h1>現行モデルの回収率</h1>
+    <p class="sub">現行115特徴量 Model B・5年間の週次Walk-Forward評価</p>
+    <a class="archive-link" href="index.html">&lsaquo; 予想サイトへ戻る</a>
+  </header>
+  <main>
+    <section class="performance-card">
+      <p class="performance-roi">単勝回収率 86.54%</p>
+      <table>
+        <tbody>
+          <tr><th>評価期間</th><td>2021-09-01〜2026-09-01（終了日は含まず）</td></tr>
+          <tr><th>対象</th><td>2勝クラス以上の平地競走（1着賞金800万円超）</td></tr>
+          <tr><th>レース数</th><td>4,742レース</td></tr>
+          <tr><th>単勝的中率</th><td>28.91%</td></tr>
+          <tr><th>投資額</th><td>474,200円（各レースTop1に100円）</td></tr>
+          <tr><th>確定払戻</th><td>410,390円</td></tr>
+          <tr><th>特徴量数</th><td>115</td></tr>
+        </tbody>
+      </table>
+      <p class="performance-note">
+        各週の予測は、その週より前に確定したデータで学習し、直近3か月の勝率校正を行った検証結果です。
+        払戻にはレース後に確定した払戻を使っています。発走前オッズを用いた運用成績ではなく、
+        将来の的中や利益を保証するものでも、購入を推奨するものでもありません。
+      </p>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <p>過去の評価結果は将来の成績を示すものではありません。</p>
+  </footer>
+</div>
+</body>
+</html>

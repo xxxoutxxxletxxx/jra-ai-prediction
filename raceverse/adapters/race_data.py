@@ -21,6 +21,7 @@ import numpy as np
 import pandas as pd
 
 from raceverse.config import DEFAULT_DB, ROOT
+from raceverse.review.classes import class_label
 
 LOGGER = logging.getLogger(__name__)
 
@@ -32,7 +33,7 @@ TRACK_NAMES = {
 }
 RA_COLUMNS = RACE_KEY + [
     "headDataKubun", "headMakeDate", "Kyori", "TrackCD", "CourseKubunCD", "GradeCD", "JyokenInfoSyubetuCD",
-    "Honsyokin0", "SyussoTosu", "TenkoBabaSibaBabaCD", "TenkoBabaDirtBabaCD", "HaronTimeS3", "HaronTimeL3",
+    "JyokenInfoJyokenCD0", "JyokenInfoJyokenCD1", "JyokenInfoJyokenCD2", "JyokenInfoJyokenCD3", "JyokenInfoJyokenCD4", "Honsyokin0", "SyussoTosu", "TenkoBabaSibaBabaCD", "TenkoBabaDirtBabaCD", "HaronTimeS3", "HaronTimeL3",
 ] + [f"LapTime{i}" for i in range(25)]
 SE_COLUMNS = RACE_KEY + [
     "headDataKubun", "headMakeDate", "Wakuban", "Umaban", "KettoNum", "KisyuCode", "Barei", "SexCD", "Futan",
@@ -185,6 +186,13 @@ def _build_races(ra: pd.DataFrame, runs: pd.DataFrame, warnings: List[str]) -> p
     races["prize_yen"] = _num(races["Honsyokin0"]) * 100.0
     races["class_group"] = class_group_from_prize(races["prize_yen"], races["GradeCD"])
     races["condition_code"] = races["JyokenInfoJyokenCD0"].astype(str).str.strip()
+    races["class_label"] = [
+        class_label(grade, tuple(codes))
+        for grade, codes in zip(
+            races["GradeCD"].fillna("").astype(str),
+            races[[f"JyokenInfoJyokenCD{i}" for i in (4, 3, 2, 1, 0)]].fillna("").astype(str).to_numpy(),
+        )
+    ]
     races["age_class"] = age_class_from_code(races["JyokenInfoSyubetuCD"])
     races["is_stakes"] = races["GradeCD"].astype(str).str.upper().isin(["A", "B", "C", "D"])
     run_counts = runs.groupby("race_id").size()
@@ -220,7 +228,7 @@ def _build_races(ra: pd.DataFrame, runs: pd.DataFrame, warnings: List[str]) -> p
     keep = [
         "race_id", "date", "track", "surface", "distance_m", "layout", "track_cd", "course_kubun", "going",
         "prize_yen", "class_group",
-        "condition_code", "age_class", "is_stakes", "field_size", "meet_id", "meet_day", "course_week", "race_num", "month",
+        "condition_code", "class_label", "age_class", "is_stakes", "field_size", "meet_id", "meet_day", "course_week", "race_num", "month",
         "early_split_sec", "early_section_m", "race_last3f_sec", "win_time_sec", "first_turn_distance_m",
         "is_upcoming", "idYear", "idMonthDay", "idJyoCD", "idKaiji", "idNichiji", "idRaceNum",
     ] + [f"LapTime{i}" for i in range(25)]

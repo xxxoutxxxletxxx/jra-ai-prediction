@@ -40,6 +40,8 @@ def _store_path(cfg: RaceverseConfig, ds: Dataset):
     tag = (f"v{STORE_VERSION}_{len(confirmed)}_{confirmed['date'].max():%Y%m%d}_{cfg.pace.train_start}_"
            f"{cfg.pace.training_formation_draws}_{cfg.performance.training_draws}_{cfg.winning_time.train_start}_"
            f"{cfg.random_seed}_{impact_hash}")
+    if cfg.formation.gate_shift_weight:
+        tag += f"_gs{cfg.formation.gate_shift_weight:g}"
     if cfg.refit_unit != "month" or cfg.ability_source != "monthly":
         tag += f"_{cfg.refit_unit}_{cfg.ability_source}"
     return CACHE_DIR / f"store_{tag}.pkl"

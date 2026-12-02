@@ -23,6 +23,10 @@ class FormationConfig:
     jockey_change_alpha: float = 0.40
     jockey_frontness_shrinkage_k: float = 30.0
     lead_rank_cut: int = 3  # 騎手の逃げペース傾向に使う「先頭付近」= 序盤順位がこの値以下
+    # 回顧v3 Formation: 枠・隣接馬・コース条件から推定した位置のずれ(fm_pos_shift = 期待位置 - 馬の希望位置)を、抽選した位置 q に足す。
+    # 0 = 無効(既定。従来の挙動と学習ストアのキャッシュを変えない)。有効にするには `python -m raceverse.v3.build` の position.parquet が必要。
+    gate_shift_weight: float = 0.0
+    gate_shift_path: Optional[str] = None
 
 
 @dataclass

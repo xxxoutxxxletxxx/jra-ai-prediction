@@ -23,6 +23,18 @@ from raceverse.track_speed import TrackSpeedBuilder
 
 LOGGER = logging.getLogger(__name__)
 
+_GATE_SHIFT_CACHE: Dict[str, Dict[tuple, float]] = {}
+
+
+def load_gate_shift(path: Optional[str] = None) -> Dict[tuple, float]:
+    """回顧v3 Formation の fm_pos_shift を (race_id, horse_id) で引く辞書。欠損は0(補正なし)。"""
+    from raceverse.v3.build import DEFAULT_OUT
+    file = str(path or DEFAULT_OUT / "position.parquet")
+    if file not in _GATE_SHIFT_CACHE:
+        frame = pd.read_parquet(file, columns=["race_id", "horse_id", "fm_pos_shift"]).dropna()
+        _GATE_SHIFT_CACHE[file] = dict(zip(zip(frame["race_id"], frame["horse_id"]), frame["fm_pos_shift"]))
+    return _GATE_SHIFT_CACHE[file]
+
 
 @dataclass
 class Dataset:
@@ -103,6 +115,13 @@ class Dataset:
                   else np.full(len(sub), np.nan)),
             warnings=notes, horse_idx=sub["horse_idx"].to_numpy(), wakuban=sub["wakuban"].to_numpy(),
         )
+        if self.cfg.formation.gate_shift_weight:
+            shifts = load_gate_shift(self.cfg.formation.gate_shift_path)
+            ctx.formation_shift = np.array([shifts.get((ctx.race_id, h), 0.0) for h in ctx.horse_ids], dtype=float)
+        extra_columns = [c for c in self.runs.columns if c.startswith("ability_")]
+        if extra_columns:
+            ctx.ability_extra = sub[extra_columns].to_numpy(dtype=float)
+            ctx.ability_extra_names = tuple(c[len("ability_"):] for c in extra_columns)
         if with_track_context:
             ctx.track_context = self.track_builder.build_as_of(pos, going_override)
         return ctx
@@ -190,7 +209,8 @@ def _attach_ability(runs: pd.DataFrame, races: pd.DataFrame, cfg: RaceverseConfi
         table = existing_ability.load_weekly_ability_table()
     else:
         table = existing_ability.load_ability_table()
-    merged = runs.merge(table[["race_id", "horse_id", "ability_score"]], on=["race_id", "horse_id"], how="left")
+    extra_columns = [c for c in table.columns if c.startswith("ability_") and c != "ability_score"]
+    merged = runs.merge(table[["race_id", "horse_id", "ability_score"] + extra_columns], on=["race_id", "horse_id"], how="left")
     merged = merged.rename(columns={"ability_score": "ability"})
     merged.index = runs.index
     upcoming_ids = set(races.loc[races["is_upcoming"], "race_id"])

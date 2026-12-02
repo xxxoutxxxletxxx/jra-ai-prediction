@@ -8,8 +8,14 @@ import json
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+import sys
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from raceverse.review.classes import PREDICTION_CLASSES, class_label  # noqa: E402
+
 REPORT_ROOT = PROJECT_ROOT / "reports" / "raceverse"
 DEFAULT_DB = PROJECT_ROOT / "data" / "raw" / "race.db"
 DEFAULT_OUTPUT = PROJECT_ROOT / "docs" / "data" / "raceverse" / "latest.json"
@@ -24,7 +30,6 @@ PACE_LABELS = {
 WEEKDAYS = ["月", "火", "水", "木", "金", "土", "日"]
 GOING_LABELS = {1: "良", 2: "稍重", 3: "重", 4: "不良"}
 GOING_KEYS = {1: "good", 2: "yielding", 3: "soft", 4: "heavy"}
-EXCLUDED_RACE_CLASS_CODES = {"005", "701", "703"}
 
 
 def parse_race_id(race_id: str) -> tuple[str, str, int]:
@@ -67,7 +72,7 @@ def race_metadata(db_path: Path, dates: set[str]) -> tuple[int, dict[str, dict]]
                ra.idNichiji, ra.idRaceNum, ra.headDataKubun, ra.headMakeDate,
                ra.Kyori, ra.TrackCD, ra.RaceInfoRyakusyo10,
                ra.TenkoBabaSibaBabaCD, ra.TenkoBabaDirtBabaCD,
-               {race_class_column}
+               {race_class_columns}
         FROM NL_RA_RACE AS ra
         WHERE ra.idYear || ra.idMonthDay IN ({date_placeholders})
           AND ra.idJyoCD IN ({track_placeholders})
@@ -77,13 +82,15 @@ def race_metadata(db_path: Path, dates: set[str]) -> tuple[int, dict[str, dict]]
         columns = {
             row[1] for row in connection.execute("PRAGMA table_info(NL_RA_RACE)")
         }
-        race_class_column = (
-            "ra.JyokenInfoJyokenCD0"
-            if "JyokenInfoJyokenCD0" in columns
-            else "''"
+        race_class_columns = ", ".join(
+            f"ra.{name}" if name in columns else "''"
+            for name in (
+                "GradeCD",
+                *(f"JyokenInfoJyokenCD{index}" for index in (4, 3, 2, 1, 0)),
+            )
         )
         query = query.format(
-            race_class_column=race_class_column,
+            race_class_columns=race_class_columns,
             date_placeholders=placeholders,
             track_placeholders=track_placeholders,
         )
@@ -93,7 +100,7 @@ def race_metadata(db_path: Path, dates: set[str]) -> tuple[int, dict[str, dict]]
     confirmed_keys: set[str] = set()
     metadata: dict[str, dict] = {}
     for (year, month_day, track, kaiji, nichiji, race_num, status, _, distance, track_code,
-         race_name, turf_going, dirt_going, race_class_code) in rows:
+         race_name, turf_going, dirt_going, grade, *condition_codes) in rows:
         code = int(track_code or 0)
         if not 10 <= code <= 29:
             continue
@@ -105,12 +112,15 @@ def race_metadata(db_path: Path, dates: set[str]) -> tuple[int, dict[str, dict]]
         if race_id not in metadata:
             surface = "芝" if 10 <= code <= 22 else "ダート" if 23 <= code <= 29 else "障害"
             going_code = int(turf_going or 0) if surface == "芝" else int(dirt_going or 0)
+            race_class = class_label(
+                str(grade or ""), tuple(str(code or "") for code in condition_codes)
+            )
             metadata[race_id] = {
                 "distance_m": int(distance) if distance else None,
                 "surface": surface,
                 "race_name": str(race_name or "").strip() or None,
                 "published_going": going_code if going_code in GOING_LABELS else None,
-                "_excluded": str(race_class_code or "").strip() in EXCLUDED_RACE_CLASS_CODES,
+                "_excluded": race_class not in PREDICTION_CLASSES,
                 "_scheduled": is_scheduled,
             }
 

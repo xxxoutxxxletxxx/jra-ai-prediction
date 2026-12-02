@@ -21,6 +21,7 @@ from raceverse.baselines import fit_current_baseline
 from raceverse.evaluation import power_normalize
 from raceverse.periods import floor_timestamp
 from raceverse.pipeline import Prepared, prepare
+from raceverse.review.classes import PREDICTION_CLASSES
 from raceverse.reports import write_race_outputs
 from raceverse.simulator import simulate_race
 
@@ -145,7 +146,7 @@ def cmd_predict(args) -> None:
     P = prepare(cfg, upcoming_from=date, use_cache=not args.rebuild)
     races = P.ds.races
     window = races[races["is_upcoming"] & (races["date"] >= date) & (races["date"] < date + pd.Timedelta(days=args.days))]
-    window = window[window["condition_code"] != "005"]
+    window = window[window["class_label"].isin(PREDICTION_CLASSES)]
     if args.race_id:
         window = window[window["race_id"] == args.race_id]
     if window.empty:

@@ -90,7 +90,11 @@ def sample_formation(
     f_current = frontness[ctx.jockey_idx][None, :]
     f_sampled = frontness[sampled_j]
     shift = cfg.jockey_change_alpha * (f_current - f_sampled)
-    q_adj = np.clip(q_sampled - np.where(adjusted, shift, 0.0), 0.0, 1.0)
+    q_adj = q_sampled - np.where(adjusted, shift, 0.0)
+    if ctx.formation_shift is not None and cfg.gate_shift_weight:
+        # 履歴のある馬だけ(履歴なしはU(0,1)の事前分布のまま)。枠・隣接馬による位置のずれを足す
+        q_adj = q_adj + np.where(cold[None, :], 0.0, cfg.gate_shift_weight * ctx.formation_shift[None, :])
+    q_adj = np.clip(q_adj, 0.0, 1.0)
     unknown = int(((sampled_j < 0) & ~cold[None, :]).sum())
 
     group, slot, early_order, order_q = arrange_formation(q_adj, cfg.group_threshold)

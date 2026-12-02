@@ -29,6 +29,13 @@ DEFAULT_REPORT = ROOT / "RACEVERSE_MARKET_ANALYSIS.md"
 LOGGER = logging.getLogger(__name__)
 LEVELS = ("base", "formation", "pace")
 MODEL_NAMES = ("market",) + LEVELS
+
+
+def set_levels(levels) -> None:
+    """集計対象の方式を差し替える(既定は base/formation/pace)。"""
+    global LEVELS, MODEL_NAMES
+    LEVELS = tuple(levels)
+    MODEL_NAMES = ("market",) + LEVELS
 ODDS_BINS = [0.0, 2.0, 3.0, 5.0, 10.0, 20.0, 30.0, 50.0, 100.0, np.inf]
 ODDS_LABELS = ["O1", "O2", "O3", "O4", "O5", "O6", "O7", "O8", "O9"]
 ODDS_DESCRIPTIONS = {

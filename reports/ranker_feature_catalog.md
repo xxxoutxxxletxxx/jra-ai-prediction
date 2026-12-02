@@ -1,8 +1,25 @@
-# 本番Ranker 特徴量カタログ
+# Ranker 特徴量カタログ
+
+## 現行の学習セット
+
+現行の標準Rankerは、元の86特徴から下記12列を除いた**74特徴**で学習する。除外は5年の月次walk-forwardでTreeSHAPと分岐利用数を確認して決定した。以下のカタログ本体は元の86特徴全体の定義を保存したもので、現在の入力列だけを示すものではない。
+
+- `last1_winner_max_prize_before_target`
+- `max_strong_against_bias_last3`
+- `opponent_history_missing_last3`
+- `strong_against_bias_last1`
+- `strong_against_bias_last2`
+- `strong_against_bias_last3`
+- `last2_winner_max_prize_before_target`
+- `last3_race_first_prize_log`
+- `race_first_prize_log`
+- `last2_race_first_prize_log`
+- `class_matched_sample_count`
+- `last3_winner_max_prize_before_target`
 
 ## 対象範囲
 
-この文書は、`src.ranker_production_predict` が本番予測で使う **86特徴量**を、特徴量名・意味・計算上の注意とともに列挙する。対象セットは `src.backtest.RANKER_MARGIN_CORRECTION_FEATURES`（`CLEANUP_F_PLUS_MARGIN_FEATURES` の別名）。
+この文書は元の86特徴量を、特徴量名・意味・計算上の注意とともに列挙する。現行の学習入力は `src.backtest.RANKER_MARGIN_CORRECTION_FEATURES`。元のリストは `RANKER_ORIGINAL_86_FEATURES` に保持する。
 
 全特徴量は予測対象レースより前の情報から作る。`last1` は最も直近の過去走、`last2` はその1走前、という順である。過去走が存在しない場合などは、多くの特徴で `0` を代入する。
 
@@ -264,7 +281,7 @@ course_gate_place_rate
 
 ## 実験用の新規4特徴量群
 
-本番86特徴量は変更せず、`src.ranker_new_feature_groups` が実験用列と16構成を管理する。
+`src.ranker_new_feature_groups` は、この74特徴の標準構成に実験用列を追加する構成を管理する。
 特徴量は `build_v1_features` が対象レースの前日までに確定している履歴だけから生成する。
 血統列（`sire`、`damsire` およびその派生列）は4群に含めない。
 

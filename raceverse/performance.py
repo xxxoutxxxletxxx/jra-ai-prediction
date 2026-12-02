@@ -25,6 +25,10 @@ STYLE_DRAW_FEATURES = ["style_win_bias_c", "style_place_bias_c", "draw_win_bias_
                        "style_draw_interaction_c"]
 PACE_BIAS_FEATURES = ["pace_style_win_bias_c", "pace_style_place_bias_c", "pace_draw_interaction_c"]
 PERF_FEATURES += STYLE_DRAW_FEATURES + PACE_BIAS_FEATURES
+# 目的別の能力値(週次Rankerの0-1スコア)。ペース適性だけは、その試行のペース偏差との交互作用も使う
+MULTI_ABILITY_NAMES = ("early", "closing", "apt", "pace")
+MULTI_ABILITY_FEATURES = [f"ability_{n}_c" for n in MULTI_ABILITY_NAMES] + ["ability_pace_x_pace"]
+PERF_FEATURES += MULTI_ABILITY_FEATURES
 _I = {n: i for i, n in enumerate(PERF_FEATURES)}
 PERF_LEVELS: Dict[str, List[str]] = {
     "base": ["ability_c"] + GOING_ABILITY_FEATURES,
@@ -33,9 +37,12 @@ PERF_LEVELS: Dict[str, List[str]] = {
     # コース別の脚質・枠順バイアスを加えた版(目的変数・既存特徴量は同じ)
     "formation_bias": ["ability_c", "q_c", "slot_c"] + STYLE_DRAW_FEATURES + GOING_ABILITY_FEATURES,
     "pace_bias": ["ability_c", "q_c", "slot_c", "q_x_pace", "closing_x_pace"] + STYLE_DRAW_FEATURES + PACE_BIAS_FEATURES + GOING_ABILITY_FEATURES,
+    # 総合能力に加えて目的別能力(序盤・上がり・距離馬場適性・ペース適性)を使う版
+    "formation_multi": ["ability_c", "q_c", "slot_c"] + MULTI_ABILITY_FEATURES[:4] + GOING_ABILITY_FEATURES,
+    "pace_multi": ["ability_c", "q_c", "slot_c", "q_x_pace", "closing_x_pace"] + MULTI_ABILITY_FEATURES + GOING_ABILITY_FEATURES,
 }
-PACE_DEPENDENT_LEVELS = ("pace", "pace_bias")
-PACELESS_FALLBACK = {"pace": "formation", "pace_bias": "formation_bias"}
+PACE_DEPENDENT_LEVELS = ("pace", "pace_bias", "pace_multi")
+PACELESS_FALLBACK = {"pace": "formation", "pace_bias": "formation_bias", "pace_multi": "formation_multi"}
 
 
 def _center(values: np.ndarray) -> np.ndarray:
@@ -50,10 +57,19 @@ def static_runner_features(ctx: RaceContext) -> Dict[str, np.ndarray]:
     ability = np.where(known_ability, ability, ability_default)
     closing = ctx.closing_skill.astype(float)
     closing = np.where(np.isfinite(closing), closing, np.nanmean(closing) if np.isfinite(closing).any() else 0.0)
-    return {
+    out = {
         "ability_c": _center(ability),
         "closing_c": _center(closing),
     }
+    if ctx.ability_extra is not None:
+        for k, name in enumerate(ctx.ability_extra_names):
+            if name not in MULTI_ABILITY_NAMES:
+                continue
+            values = np.asarray(ctx.ability_extra[:, k], dtype=float)
+            known = np.isfinite(values)
+            values = np.where(known, values, float(np.median(values[known])) if known.any() else 0.0)
+            out[f"ability_{name}_c"] = _center(values)
+    return out
 
 
 def perf_features(ctx: RaceContext, q_adj: np.ndarray, slot: np.ndarray, pace: np.ndarray) -> np.ndarray:
@@ -67,6 +83,11 @@ def perf_features(ctx: RaceContext, q_adj: np.ndarray, slot: np.ndarray, pace: n
     out[:, :, _I["slot_c"]] = _center(slot.astype(float))
     out[:, :, _I["q_x_pace"]] = q_c * pace[:, None]
     out[:, :, _I["closing_x_pace"]] = static["closing_c"][None, :] * pace[:, None]
+    for name in MULTI_ABILITY_NAMES:
+        if f"ability_{name}_c" in static:
+            out[:, :, _I[f"ability_{name}_c"]] = static[f"ability_{name}_c"][None, :]
+    if "ability_pace_c" in static:
+        out[:, :, _I["ability_pace_x_pace"]] = static["ability_pace_c"][None, :] * pace[:, None]
     if ctx.going in (2, 3, 4):
         out[:, :, _I[f"ability_c_x_going_{ctx.going}"]] = static["ability_c"][None, :]
     if ctx.bias is not None:

@@ -8,7 +8,7 @@ Walk-Forward / temperature-calibration procedure from
 ``src.ranker_walk_forward_backtest``.
 
 Computation sharing (numerically identical to the baseline procedure):
-  * Feature standardisation is column-wise, so the 86-column matrices are built
+  * Feature standardisation is column-wise, so the 74-column matrices are built
     once per training window and sliced per combination.
   * The "preliminary" calibration Ranker of month m (trained on dates < m-3M)
     is exactly the final Ranker of month m-3M. One fit per (combination, month k)
@@ -34,10 +34,10 @@ import pandas as pd
 
 try:
     from src import ranker_walk_forward_backtest as wf
-    from src.backtest import RANKER_MARGIN_CORRECTION_FEATURES
+    from src.backtest import RANKER_MARGIN_CORRECTION_FEATURES, RANKER_MARGIN_CORRECTION_FEATURE_COUNT
 except ModuleNotFoundError:  # direct execution
     import ranker_walk_forward_backtest as wf
-    from backtest import RANKER_MARGIN_CORRECTION_FEATURES
+    from backtest import RANKER_MARGIN_CORRECTION_FEATURES, RANKER_MARGIN_CORRECTION_FEATURE_COUNT
 
 ROOT = Path(__file__).resolve().parent.parent
 CACHE_DIR = ROOT / "data" / "cache" / "ranker_group_ablation"
@@ -69,7 +69,12 @@ def _winner_class_prize() -> list[str]:
         "winner_max_prize_before_target",
         "winner_mean_prize_before_target",
     ]
-    return [f"last{n}_{name}" for name in series for n in (1, 2, 3)]
+    return [
+        f"last{n}_{name}"
+        for name in series
+        if name != "winner_max_prize_before_target"
+        for n in (1, 2, 3)
+    ]
 
 
 GROUPS: dict[str, list[str]] = {
@@ -86,7 +91,7 @@ GROUPS: dict[str, list[str]] = {
         "last1_field_strength_v2", "last2_field_strength_v2", "last3_field_strength_v2",
         "last1_field_max_strength_v2", "last2_field_max_strength_v2", "last3_field_max_strength_v2",
         "last1_field_top3_mean_strength_v2", "last2_field_top3_mean_strength_v2",
-        "last3_field_top3_mean_strength_v2", "opponent_history_missing_last3",
+        "last3_field_top3_mean_strength_v2",
     ],
     "G5": _winner_class_prize(),
     "G6": ["last1_position_advantage", "last2_position_advantage", "last3_position_advantage", "setup_improvement"],
@@ -97,13 +102,12 @@ GROUPS: dict[str, list[str]] = {
     ],
     "G8": [
         "hidden_strength_last1", "hidden_strength_last3", "max_hidden_strength_last3",
-        "max_strong_against_bias_last3", "strong_against_bias_last1",
-        "strong_against_bias_last2", "strong_against_bias_last3", "hidden_strength_x_race_strength",
+        "hidden_strength_x_race_strength",
     ],
     "G9": [
-        "race_first_prize", "race_first_prize_log", "race_total_top5_prize_log",
+        "race_first_prize", "race_total_top5_prize_log",
         "last2_race_first_prize", "last3_race_first_prize", "last1_race_first_prize_log",
-        "last2_race_first_prize_log", "last3_race_first_prize_log", "max_race_prize_last3",
+        "max_race_prize_last3",
         "prize_change_from_last1", "prize_change_from_last3_mean",
         "prize_ratio_vs_last1", "prize_ratio_vs_last3_mean",
     ],
@@ -115,12 +119,11 @@ GROUPS: dict[str, list[str]] = {
     "G11": [
         "last1_class_matched_adjusted_performance", "last2_class_matched_adjusted_performance",
         "last3_class_matched_adjusted_performance", "mean_class_matched_adjusted_performance_last3",
-        "class_matched_sample_count",
     ],
     "G12": ["course_gate_win_rate", "course_gate_place_rate"],
 }
-EXPECTED_SIZES = {"G1": 4, "G2": 3, "G3": 9, "G4": 13, "G5": 12, "G6": 4, "G7": 6, "G8": 8,
-                  "G9": 13, "G10": 7, "G11": 5, "G12": 2}
+EXPECTED_SIZES = {"G1": 4, "G2": 3, "G3": 9, "G4": 12, "G5": 9, "G6": 4, "G7": 6, "G8": 4,
+                  "G9": 10, "G10": 7, "G11": 4, "G12": 2}
 GROUP_KEYS = list(GROUPS)
 N_GROUPS = len(GROUP_KEYS)
 N_COMBOS = 2 ** N_GROUPS - 1
@@ -171,7 +174,8 @@ def classification_report() -> dict:
         "all_on_equals_production_set": set(all_on) == set(production),
         "all_on_equals_production_order": all_on == production,
         "ok": not (duplicates or unclassified or unknown or size_mismatch)
-        and set(all_on) == set(production) and len(flat) == len(production) == 86,
+        and set(all_on) == set(production)
+        and len(flat) == len(production) == RANKER_MARGIN_CORRECTION_FEATURE_COUNT,
     }
 
 
@@ -205,7 +209,7 @@ def window_paths(k: pd.Timestamp) -> dict[str, Path]:
 
 
 def prepare_window(frame: pd.DataFrame, k: pd.Timestamp) -> None:
-    """Standardised 86-column matrices for the Ranker of month k (train < k, score [k, k+3M))."""
+    """Standardised 74-column matrices for the Ranker of month k (train < k, score [k, k+3M))."""
     paths = window_paths(k)
     if paths["meta"].exists():
         return
@@ -478,7 +482,9 @@ def cmd_validate(args: argparse.Namespace) -> None:
         report["ok"] = report["ok"] and not report["missing_in_feature_cache"]
     print(json.dumps(report, ensure_ascii=False, indent=2))
     if not report["ok"]:
-        sys.exit("特徴量分類が本番86特徴量と一致しません。実験を開始しません。")
+        sys.exit(
+            f"特徴量分類が本番{RANKER_MARGIN_CORRECTION_FEATURE_COUNT}特徴量と一致しません。実験を開始しません。"
+        )
 
 
 def cmd_bench(args: argparse.Namespace) -> None:

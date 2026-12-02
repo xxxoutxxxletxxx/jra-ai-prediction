@@ -28,7 +28,8 @@ from raceverse.winning_time_model import time_features
 LOGGER = logging.getLogger(__name__)
 LEVELS = ["base", "formation", "pace"]
 BIAS_LEVELS = ["formation_bias", "pace_bias"]
-ALL_LEVELS = LEVELS + BIAS_LEVELS
+MULTI_LEVELS = ["formation_multi", "pace_multi"]
+ALL_LEVELS = LEVELS + BIAS_LEVELS + MULTI_LEVELS
 BIAS_PAIRS = [("formation", "formation_bias"), ("pace", "pace_bias")]
 EXISTING_WF_CSV = Path(__file__).resolve().parents[1] / "reports" / "ranker_walk_forward_86_features" / "walk_forward_predictions.csv"
 

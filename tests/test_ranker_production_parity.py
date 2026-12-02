@@ -12,10 +12,77 @@ import pandas as pd
 
 from src import ranker_production_predict as production
 from src import ranker_walk_forward_backtest as walk_forward
-from src.backtest import RANKER_MARGIN_CORRECTION_FEATURES, build_v1_features
+from src.backtest import (
+    RANKER_EXCLUDED_LOW_USE_FEATURES,
+    RANKER_MARGIN_CORRECTION_FEATURES,
+    RANKER_MARGIN_CORRECTION_FEATURE_COUNT,
+    RANKER_ORIGINAL_86_FEATURES,
+    build_v1_features,
+)
 
 
 class ForecastParityTest(unittest.TestCase):
+    def test_international_score_prior_promotes_only_supported_horses(self) -> None:
+        rows = pd.DataFrame({
+            "race_id": ["r", "r", "r"],
+            "v3_intl_g1_score": [0.95, 0.0, np.nan],
+            "v3_intl_g1_win_count": [1.0, 0.0, 0.0],
+            "v3_intl_hk_dubai_score": [0.0, 0.0, 0.0],
+            "v3_intl_best_time_z": [1.0, 0.0, np.nan],
+        })
+        scores = np.array([0.0, 0.2, 0.4])
+        features = list(walk_forward.INTERNATIONAL_PRIOR_FEATURES)
+
+        adjusted = walk_forward.apply_international_score_prior(scores, rows, features)
+
+        self.assertGreater(adjusted[0], scores[0])
+        np.testing.assert_array_equal(adjusted[1:], scores[1:])
+        np.testing.assert_array_equal(
+            walk_forward.apply_international_score_prior(scores, rows, ["unrelated_feature"]),
+            scores,
+        )
+
+    def test_international_prior_weights_wins_more_than_nonwinning_placings(self) -> None:
+        rows = pd.DataFrame({
+            "race_id": ["r", "r"],
+            "v3_intl_g1_score": [1.0, 0.25],
+            "v3_intl_g1_win_count": [1.0, 0.0],
+            "v3_intl_hk_dubai_score": [0.0, 0.0],
+            "v3_intl_best_time_z": [0.0, 0.0],
+        })
+        features = list(walk_forward.INTERNATIONAL_PRIOR_FEATURES)
+
+        adjusted = walk_forward.apply_international_score_prior(
+            np.zeros(2), rows, features
+        )
+
+        self.assertGreater(adjusted[0], adjusted[1] * 5)
+
+    def test_international_probability_tempering_preserves_order_and_is_race_local(self) -> None:
+        rows = pd.DataFrame({
+            "race_id": ["intl", "intl", "intl", "local", "local", "local"],
+            "v3_intl_g1_score": [0.95, 0.0, 0.0, 0.0, 0.0, 0.0],
+            "v3_intl_g1_win_count": [1.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            "v3_intl_hk_dubai_score": [0.0] * 6,
+            "v3_intl_best_time_z": [0.0] * 6,
+        })
+        scores = np.array([2.0, 1.0, 0.0, 2.0, 1.0, 0.0])
+        features = list(walk_forward.INTERNATIONAL_PRIOR_FEATURES)
+
+        probabilities = walk_forward.calibrated_probabilities(
+            rows, scores, 1.0, features
+        )
+        base_probabilities = walk_forward.softmax_by_race(
+            scores, rows["race_id"], 1.0
+        )
+
+        self.assertLess(probabilities[0], base_probabilities[0])
+        np.testing.assert_array_equal(probabilities[3:], base_probabilities[3:])
+        self.assertEqual(
+            np.argsort(probabilities[:3]).tolist(),
+            np.argsort(scores[:3]).tolist(),
+        )
+
     def test_feature_loader_preserves_default_window_and_allows_newer_weekly_data(self) -> None:
         dates = ["2026-08-30", "2026-10-04", "2026-11-01", "2026-11-07"]
         frame = pd.DataFrame({
@@ -80,36 +147,131 @@ class ForecastParityTest(unittest.TestCase):
             "last3_winner_strength_v2", "career_wins",
         }
 
-        self.assertEqual(len(RANKER_MARGIN_CORRECTION_FEATURES), 86)
+        self.assertEqual(len(RANKER_ORIGINAL_86_FEATURES), 86)
+        self.assertEqual(len(RANKER_MARGIN_CORRECTION_FEATURES), RANKER_MARGIN_CORRECTION_FEATURE_COUNT)
+        self.assertEqual(RANKER_MARGIN_CORRECTION_FEATURE_COUNT, 74)
+        self.assertEqual(
+            set(RANKER_ORIGINAL_86_FEATURES) - set(RANKER_MARGIN_CORRECTION_FEATURES),
+            RANKER_EXCLUDED_LOW_USE_FEATURES,
+        )
+        self.assertEqual(
+            len(RANKER_MARGIN_CORRECTION_FEATURES) + len(RANKER_EXCLUDED_LOW_USE_FEATURES),
+            len(RANKER_ORIGINAL_86_FEATURES),
+        )
         self.assertTrue(removed.isdisjoint(RANKER_MARGIN_CORRECTION_FEATURES))
         self.assertIn("course_gate_win_rate", RANKER_MARGIN_CORRECTION_FEATURES)
         self.assertIn("course_gate_place_rate", RANKER_MARGIN_CORRECTION_FEATURES)
 
-    def test_production_training_matches_backtest_eligibility(self) -> None:
+    def test_production_feature_validator_accepts_active_74_columns(self) -> None:
+        rows = pd.DataFrame({feature: [0.0] for feature in RANKER_MARGIN_CORRECTION_FEATURES})
+        production._validate_features(rows, rows)
+
+    def test_production_uses_only_class2_and_above_for_training_and_prediction(self) -> None:
+        def row(number, day, rank, status, name, odds):
+            return {
+                "race_id": f"2026-09{day}-09-01-01-{number:02d}",
+                "date": f"2026-09-{day}", "idJyoCD": "09", "actual_rank": rank,
+                "headDataKubun": status, "race_first_prize": 9_000_000,
+                "odds": odds, "Umaban": 1, "horse_name": name, "surface": "芝",
+            }
+
         rows = [
-            {
-                "date": "2026-09-10", "idJyoCD": "09", "actual_rank": 1,
-                "headDataKubun": "7", "race_first_prize": 9_000_000,
-                "odds": 25.0, "Umaban": 1, "horse_name": "eligible", "surface": "芝",
-            },
-            {
-                "date": "2026-09-10", "idJyoCD": "09", "actual_rank": 1,
-                "headDataKubun": "7", "race_first_prize": 9_000_000,
-                "odds": 0.0, "Umaban": 2, "horse_name": "no-odds", "surface": "芝",
-            },
-            {
-                "date": "2026-09-12", "idJyoCD": "09", "actual_rank": 0,
-                "headDataKubun": "1", "race_first_prize": 9_000_000,
-                "odds": 0.0, "Umaban": 3, "horse_name": "upcoming", "surface": "芝",
-            },
+            row(1, 10, 1, "7", "class2-train", 25.0),
+            row(2, 10, 1, "7", "class1-train", 25.0),
+            row(3, 10, 1, "7", "class2-no-odds", 0.0),
+            row(4, 12, 0, "1", "class2-upcoming", 0.0),
+            row(5, 12, 0, "1", "class1-upcoming", 0.0),
+            row(6, 12, 0, "1", "unknown-upcoming", 0.0),
         ]
-        with patch.object(production, "load_data", return_value=([], None, None)), patch.object(
-            production, "build_v1_features", return_value=rows
-        ):
+        conditions = {1: "010", 2: "005", 3: "010", 4: "010", 5: "005", 6: "123"}
+        raw_races = [
+            {
+                "idYear": "2026", "idMonthDay": record["race_id"].split("-")[1], "idJyoCD": "09",
+                "idKaiji": "01", "idNichiji": "01", "idRaceNum": record["race_id"].split("-")[-1],
+                "date": date(2026, 9, int(record["date"][-2:])),
+                "headDataKubun": record["headDataKubun"], "KakuteiJyuni": str(record["actual_rank"]),
+                "KettoNum": record["horse_name"],
+                "race_GradeCD": "E", "race_JyokenInfoJyokenCD4": conditions[int(record["race_id"][-2:])],
+            }
+            for record in rows
+        ]
+        # 確定済みレースの取消馬(着順0)と、確定済みレースに残った過去の出馬表の行は特徴量計算に渡さない
+        scratched = {**raw_races[0], "KakuteiJyuni": "0", "KettoNum": "scratched"}
+        stale_entry = {**raw_races[0], "headDataKubun": "2", "KakuteiJyuni": "0", "KettoNum": "stale-entry"}
+        build_inputs = []
+
+        def fake_build(data, include_unfinished):
+            build_inputs.append([row["KettoNum"] for row in data])
+            return rows
+
+        with patch.object(
+            production, "load_data", return_value=([*raw_races, scratched, stale_entry], None, None)
+        ), patch.object(production, "build_v1_features", side_effect=fake_build):
             training, upcoming = production._prepare_frame(pd.Timestamp("2026-09-12"), 1)
 
-        self.assertEqual(training["horse_name"].tolist(), ["eligible"])
-        self.assertEqual(upcoming["horse_name"].tolist(), ["upcoming"])
+        self.assertEqual(
+            build_inputs,
+            [["class2-train", "class1-train", "class2-no-odds", "class2-upcoming", "class1-upcoming", "unknown-upcoming"]],
+        )
+
+        self.assertEqual(training["horse_name"].tolist(), ["class2-train"])
+        self.assertEqual(upcoming["horse_name"].tolist(), ["class2-upcoming"])
+        self.assertEqual(set(upcoming["race_class_label"]), {"class2"})
+
+    def test_model_b_features_match_the_validated_115_feature_set(self) -> None:
+        from scripts import raceverse_v3_ablation as ablation
+        from scripts import raceverse_v3_integrity_backtest as integrity
+
+        validated = [
+            name for name in ablation.arm_features(list(RANKER_MARGIN_CORRECTION_FEATURES))["CX"]
+            if name not in integrity.EXCLUDED_FEATURES
+        ]
+        self.assertEqual(production.model_b_features(), validated)
+        self.assertEqual(len(validated), 115)
+
+    def test_prediction_returns_independent_going_scenarios_from_one_training_set(self) -> None:
+        features = production.model_b_features()
+        training = pd.DataFrame({
+            "date": pd.to_datetime(["2026-09-10"]),
+            "race_id": ["train"], "horse_id": ["h1"],
+            **{feature: [0.0] for feature in features},
+        })
+        upcoming = pd.DataFrame({
+            "date": pd.to_datetime(["2026-09-12"]),
+            "race_id": ["race"], "horse_id": ["h2"], "odds": [20.0], "Ninki": [1],
+            **{feature: [0.0] for feature in features},
+        })
+        seen = []
+
+        def fake_attach_v3(train, up, v3, scenario, columns):
+            seen.append(scenario)
+            return train, up.assign(scenario_marker=scenario), columns
+
+        def fake_forecast(train, up, used_features, *args):
+            self.assertEqual(used_features, features)
+            result = up.copy()
+            result["ranker_win_probability"] = 1.0
+            result["prediction_rank"] = 1
+            result["ranker_score"] = 0.0
+            return result, {"temperature": 1.0, "train_horses": len(train)}
+
+        with patch.object(production, "_prepare_frame", return_value=(training, upcoming)), patch(
+            "raceverse.review.live_features.build_live_review_outputs", return_value=object()
+        ), patch(
+            "raceverse.review.live_features.build_live_review_features", return_value=pd.DataFrame()
+        ), patch(
+            "raceverse.review.live_features.attach_review_features", side_effect=lambda t, u, r, c: (t, u, c)
+        ), patch(
+            "raceverse.v3.live.build_live_v3_features", return_value=pd.DataFrame()
+        ), patch(
+            "raceverse.v3.live.attach_v3_features", side_effect=fake_attach_v3
+        ), patch.object(production, "forecast_ranker", side_effect=fake_forecast):
+            results = production.predict_scenarios(pd.Timestamp("2026-09-12"), 1, (None, 1, 4))
+
+        self.assertEqual(seen, [None, 1, 4])
+        self.assertEqual(list(results), [None, 1, 4])
+        self.assertEqual([frame["feature_count"].iloc[0] for frame in results.values()], [115, 115, 115])
+        self.assertEqual([frame["scenario_marker"].iloc[0] for frame in results.values()], [None, 1, 4])
 
     def test_forecast_uses_as_of_training_and_three_month_calibration(self) -> None:
         training = pd.DataFrame(
@@ -193,7 +355,7 @@ class ForecastParityTest(unittest.TestCase):
         self.assertEqual(rows[0]["bet_reason_code"], "BET_LOW_ODDS_HIGH_PROB")
         self.assertEqual(rows[1]["Odds"], "6.0")
         self.assertEqual(rows[1]["bet_decision"], "")
-        self.assertEqual(rows[0]["feature_count"], "86")
+        self.assertEqual(rows[0]["feature_count"], "74")
 
 
 if __name__ == "__main__":

@@ -41,6 +41,14 @@ TEST_END = pd.Timestamp("2026-09-01")
 CALIBRATION_MONTHS = 3
 SEED = 42
 TEMPERATURES = np.array([0.25, 0.35, 0.5, 0.7, 0.85, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0])
+INTERNATIONAL_PRIOR_FEATURES = {
+    "v3_intl_g1_score",
+    "v3_intl_g1_win_count",
+    "v3_intl_hk_dubai_score",
+    "v3_intl_best_time_z",
+}
+INTERNATIONAL_PRIOR_SCALE_STD = 1.0
+INTERNATIONAL_PROBABILITY_TEMPERATURE_MULTIPLIER = 2.0
 
 
 def write_csv(path: Path, rows: list[dict]) -> None:
@@ -115,6 +123,39 @@ def encode_train_test(train: pd.DataFrame, test: pd.DataFrame, features: list[st
     return ((train_x - center) / scale).to_numpy(dtype=np.float32), ((test_x - center) / scale).to_numpy(dtype=np.float32)
 
 
+def international_prior_evidence(rows: pd.DataFrame, features: list[str]) -> np.ndarray | None:
+    if not INTERNATIONAL_PRIOR_FEATURES.issubset(features):
+        return None
+
+    g1 = pd.to_numeric(rows["v3_intl_g1_score"], errors="coerce").fillna(0.0).to_numpy()
+    wins = pd.to_numeric(rows["v3_intl_g1_win_count"], errors="coerce").fillna(0.0).to_numpy()
+    hk_dubai = pd.to_numeric(rows["v3_intl_hk_dubai_score"], errors="coerce").fillna(0.0).to_numpy()
+    time_z = pd.to_numeric(rows["v3_intl_best_time_z"], errors="coerce").fillna(0.0).to_numpy()
+    evidence = 0.25 * np.maximum(g1, hk_dubai)
+    evidence += 0.55 * np.clip(wins, 0.0, 3.0)
+    evidence += 0.05 * np.clip(time_z, 0.0, 2.0)
+    return evidence
+
+
+def apply_international_score_prior(scores: np.ndarray, test: pd.DataFrame, features: list[str]) -> np.ndarray:
+    """Favor repeated G1 wins while keeping placings and overseas times secondary."""
+    evidence = international_prior_evidence(test, features)
+    if evidence is None:
+        return scores
+
+    scores = np.asarray(scores, dtype=float)
+    # Sparse international entrants can leave the learned Ranker without a useful split.
+    adjusted = scores.copy()
+    for indexes in test.groupby("race_id", sort=False).indices.values():
+        spread = float(np.std(scores[indexes]))
+        if not np.isfinite(spread) or spread <= 1e-8:
+            spread = float(np.std(scores))
+        if not np.isfinite(spread) or spread <= 1e-8:
+            spread = 1.0
+        adjusted[indexes] += INTERNATIONAL_PRIOR_SCALE_STD * spread * evidence[indexes]
+    return adjusted
+
+
 def ranker_scores(train: pd.DataFrame, test: pd.DataFrame, features: list[str]) -> np.ndarray:
     train_x, test_x = encode_train_test(train, test, features)
     ordered = train.sort_values(["race_id", "actual_rank", "horse_id"]).reset_index(drop=True)
@@ -126,7 +167,8 @@ def ranker_scores(train: pd.DataFrame, test: pd.DataFrame, features: list[str]) 
                        learning_rate=0.04, num_leaves=15, max_depth=5, min_child_samples=80,
                        reg_lambda=2.0, random_state=SEED, verbosity=-1)
     model.fit(ordered_x, relevance.to_numpy(), group=group_sizes)
-    return model.predict(test_x, raw_score=True)
+    scores = model.predict(test_x, raw_score=True)
+    return apply_international_score_prior(scores, test, features)
 
 
 def softmax_by_race(scores: np.ndarray, race_ids: pd.Series, temperature: float) -> np.ndarray:
@@ -142,20 +184,58 @@ def softmax_by_race(scores: np.ndarray, race_ids: pd.Series, temperature: float)
     return result
 
 
-def select_temperature(calibration: pd.DataFrame, scores: np.ndarray) -> tuple[float, float]:
+def calibrated_probabilities(
+    rows: pd.DataFrame,
+    scores: np.ndarray,
+    temperature: float,
+    features: list[str] | None = None,
+) -> np.ndarray:
+    probabilities = softmax_by_race(scores, rows["race_id"], temperature)
+    evidence = international_prior_evidence(rows, features or [])
+    if evidence is None or not np.any(evidence > 0):
+        return probabilities
+
+    race_ids = rows["race_id"].astype(str).to_numpy()
+    international_races = np.unique(race_ids[evidence > 0])
+    mask = np.isin(race_ids, international_races)
+    tempered = softmax_by_race(
+        scores,
+        rows["race_id"],
+        temperature * INTERNATIONAL_PROBABILITY_TEMPERATURE_MULTIPLIER,
+    )
+    probabilities[mask] = tempered[mask]
+    return probabilities
+
+
+def select_temperature(
+    calibration: pd.DataFrame,
+    scores: np.ndarray,
+    features: list[str] | None = None,
+) -> tuple[float, float]:
     best_temperature, best_brier = 1.0, float("inf")
     for temperature in TEMPERATURES:
-        probability = softmax_by_race(scores, calibration["race_id"], float(temperature))
+        probability = calibrated_probabilities(
+            calibration, scores, float(temperature), features
+        )
         brier = brier_score_loss(calibration["target"], probability)
         if brier < best_brier:
             best_temperature, best_brier = float(temperature), brier
     return best_temperature, best_brier
 
 
-def add_probabilities(rows: pd.DataFrame, scores: np.ndarray, temperature: float, train_end: pd.Timestamp, mode: str) -> pd.DataFrame:
+def add_probabilities(
+    rows: pd.DataFrame,
+    scores: np.ndarray,
+    temperature: float,
+    train_end: pd.Timestamp,
+    mode: str,
+    features: list[str] | None = None,
+) -> pd.DataFrame:
     result = rows.copy()
     result["ranker_score"] = scores
-    result["ranker_win_probability"] = softmax_by_race(scores, result["race_id"], temperature)
+    result["ranker_win_probability"] = calibrated_probabilities(
+        result, scores, temperature, features
+    )
     result["prediction_rank"] = result.groupby("race_id")["ranker_win_probability"].rank(method="first", ascending=False).astype(int)
     result["model_train_end_date"] = train_end.strftime("%Y-%m-%d")
     result["evaluation_mode"] = mode
@@ -179,13 +259,15 @@ def forecast_ranker(
     calibration_brier = None
     if not calibration_train.empty and not calibration.empty:
         calibration_scores = ranker_scores(calibration_train, calibration, features)
-        temperature, calibration_brier = select_temperature(calibration, calibration_scores)
+        temperature, calibration_brier = select_temperature(
+            calibration, calibration_scores, features
+        )
 
     final_train = training[training["date"] < prediction_start]
     scores = ranker_scores(final_train, evaluation, features)
     train_end = prediction_start - pd.Timedelta(days=1)
     predictions = add_probabilities(
-        evaluation, scores, temperature, train_end, mode
+        evaluation, scores, temperature, train_end, mode, features
     )
     metadata = {
         "train_start": final_train["date"].min(),

@@ -35,6 +35,10 @@ GitHub リポジトリ側で次の設定を行います。
 3. `Branch` を `main`、`folder` を `/docs` に設定
 4. 保存すると `https://<ユーザー名>.github.io/<リポジトリ名>/` で公開されます
 
+### 現行モデルの回収率ページを公開
+
+保存済みの5年Walk-Forward評価データから現行115特徴量 Model B のページを生成し、ダブルクリックで公開する場合は `publish_current_model_b.command` を実行します。予想の再計算は行わず、評価データの単勝回収率が86%を超えていることを確認してから、公開ページと必要なソースだけをコミット・pushします。事前確認だけ行う場合は、ターミナルから `bash scripts/publish_current_model_performance.sh --dry-run` を実行してください。
+
 ## 毎週の更新方法
 
 ローカルでは次の手順で予測とサイト更新を行います。

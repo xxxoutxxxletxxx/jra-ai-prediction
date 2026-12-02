@@ -401,7 +401,7 @@ def cmd_final(args: argparse.Namespace) -> None:
 
 
 def cmd_classification(args: argparse.Namespace) -> None:
-    write_pair(classification_frame(), "01_group_classification", REPORT, "86特徴量の12グループ分類",
+    write_pair(classification_frame(), "01_group_classification", REPORT, "74特徴量の12グループ分類",
                "グループ分類は全て本番 RANKER_MARGIN_CORRECTION_FEATURES (86) と完全一致（重複・未分類・過不足なし）。")
 
 

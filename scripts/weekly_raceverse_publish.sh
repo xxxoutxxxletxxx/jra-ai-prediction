@@ -4,10 +4,11 @@
 # 金曜・土曜に実行し、翌日と翌々日のレースを予測する。
 #
 # 使い方:
-#   bash scripts/weekly_raceverse_publish.sh [--dry-run] [--date YYYY-MM-DD] [--days N] [--no-going]
+#   bash scripts/weekly_raceverse_publish.sh [--dry-run] [--date YYYY-MM-DD] [--days N] [--level LEVEL] [--no-going]
 #     --dry-run  予測とサイトデータ生成まで行い、commit / push はしない
 #     --date     予測開始日(既定: 明日)
 #     --days     予測日数(既定: 2)
+#     --level    RACEVERSE走破性能モデル(base / formation / pace、既定: pace)
 #     --no-going 良/稍重/重/不良の馬場別予測を省略(高速)
 
 set -Eeuo pipefail
@@ -25,6 +26,7 @@ exec > >(tee -a "$LOG_FILE") 2>&1
 DRY_RUN=0
 GOING=1
 DAYS=2
+LEVEL=pace
 START_DATE="$(date -v+1d +%Y-%m-%d)"
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -32,9 +34,14 @@ while [[ $# -gt 0 ]]; do
     --no-going) GOING=0; shift ;;
     --date) START_DATE="${2:?--date に YYYY-MM-DD が必要です}"; shift 2 ;;
     --days) DAYS="${2:?--days に数値が必要です}"; shift 2 ;;
+    --level) LEVEL="${2:?--level に base / formation / pace のいずれかが必要です}"; shift 2 ;;
     *) echo "Unknown argument: $1" >&2; exit 2 ;;
   esac
 done
+case "$LEVEL" in
+  base|formation|pace) ;;
+  *) echo "Invalid --level: $LEVEL (choose base, formation, or pace)" >&2; exit 2 ;;
+esac
 
 step() { echo; echo "===================================="; echo "$1"; echo "===================================="; }
 fail() { echo "FAILED: $1" >&2; exit 1; }
@@ -48,7 +55,7 @@ if [[ "$DB_AGE_HOURS" -gt 36 ]]; then
   echo "WARNING: race.db が古いです。先にWindows側 update_race.bat でJRA-VANデータを更新してください。"
 fi
 
-step "[1/6] Ranker 本番予測(最新結果で再学習)"
+step "[1/6] Ranker 本番予測(モデルB: 2勝クラス以上で学習・予想。履歴2012年〜の全再構築のため時間がかかる)"
 "$PYTHON" -m src.ranker_production_predict --start-date "$START_DATE" --days "$DAYS" \
   || fail "src.ranker_production_predict"
 [[ -s output/predictions.csv ]] || fail "output/predictions.csv が生成されていません(出馬表が未登録の可能性)"
@@ -67,7 +74,7 @@ step "[3/6] RACEVERSE 学習準備(キャッシュ更新)"
 
 step "[4/6] RACEVERSE 予測"
 OUT_DIR="reports/raceverse/predict_${START_DATE//-/}"
-PREDICT_ARGS=(--date "$START_DATE" --days "$DAYS" --level pace)
+PREDICT_ARGS=(--date "$START_DATE" --days "$DAYS" --level "$LEVEL")
 if [[ "$GOING" -eq 1 ]]; then
   OUT_DIR="${OUT_DIR}_going_scenarios"
   PREDICT_ARGS+=(--going-scenarios)

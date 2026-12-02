@@ -11,7 +11,7 @@ class NewFeatureGroupCatalogTest(unittest.TestCase):
     def test_catalog_keeps_production_baseline_and_excludes_bloodline(self) -> None:
         report = groups.validate_catalog()
         self.assertTrue(report["ok"], report)
-        self.assertEqual(report["baseline_count"], 86)
+        self.assertEqual(report["baseline_count"], 74)
         self.assertEqual(report["configuration_count"], 16)
         self.assertEqual(report["bloodline_features"], [])
         self.assertTrue(set(groups.BASELINE_FEATURES).isdisjoint(
