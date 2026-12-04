@@ -55,10 +55,12 @@ if [[ "$DB_AGE_HOURS" -gt 36 ]]; then
   echo "WARNING: race.db が古いです。先にWindows側 update_race.bat でJRA-VANデータを更新してください。"
 fi
 
-step "[1/6] Ranker 本番予測(モデルB: 2勝クラス以上で学習・予想。履歴2012年〜の全再構築のため時間がかかる)"
-"$PYTHON" -m src.ranker_production_predict --start-date "$START_DATE" --days "$DAYS" \
-  || fail "src.ranker_production_predict"
-[[ -s output/predictions.csv ]] || fail "output/predictions.csv が生成されていません(出馬表が未登録の可能性)"
+PREDICTION_PREFIX="predictions_${START_DATE//-/}"
+PREDICTIONS_FILE="output/${PREDICTION_PREFIX}_corrected.csv"
+step "[1/6] Ranker 本番予測(モデルB: 2勝クラス以上、B0/補正の両方を保存)"
+"$PYTHON" scripts/predict_with_dobon.py --start-date "$START_DATE" --days "$DAYS" \
+  --output-prefix "$PREDICTION_PREFIX" || fail "predict_with_dobon"
+[[ -s "$PREDICTIONS_FILE" ]] || fail "補正後の予想ファイルがありません: $PREDICTIONS_FILE"
 
 step "[2/6] RACEVERSE 週次能力指標を最新週まで更新"
 FEATURE_CACHE="data/cache/phase5_f_features.parquet"
@@ -79,7 +81,7 @@ if [[ "$GOING" -eq 1 ]]; then
   OUT_DIR="${OUT_DIR}_going_scenarios"
   PREDICT_ARGS+=(--going-scenarios)
 fi
-rm -rf "$OUT_DIR"
+[[ ! -e "$OUT_DIR" ]] || fail "予測成果物が既にあります。上書きしないため中止します: $OUT_DIR"
 "$PYTHON" -m raceverse.cli --config configs/raceverse_weekly.yaml predict "${PREDICT_ARGS[@]}" --out "$OUT_DIR" \
   || fail "raceverse predict"
 ls "$OUT_DIR"/*.json >/dev/null 2>&1 || fail "RACEVERSE予測が生成されていません(出馬表が未登録の可能性): $OUT_DIR"
@@ -91,7 +93,7 @@ step "[5/6] サイトデータ生成"
 "$PYTHON" scripts/build_raceverse_yearly_condition_data.py || fail "build_raceverse_yearly_condition_data"
 "$PYTHON" scripts/build_raceverse_conditions_site_data.py || fail "build_raceverse_conditions_site_data"
 "$PYTHON" scripts/build_raceverse_ai_stats_site_data.py || fail "build_raceverse_ai_stats_site_data"
-"$PYTHON" scripts/build_site_data.py || fail "build_site_data"
+"$PYTHON" scripts/build_site_data.py --predictions-csv "$PREDICTIONS_FILE" || fail "build_site_data"
 for f in docs/data/raceverse/latest.json docs/data/raceverse/conditions.json docs/data/raceverse/ai-stats.json docs/data/latest.json; do
   [[ -s "$f" ]] || fail "生成物がありません: $f"
 done

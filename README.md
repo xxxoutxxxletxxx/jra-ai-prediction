@@ -55,6 +55,8 @@ python3 scripts/build_site_data.py
 python3 -m src.ranker_production_predict --start-date 2026-09-12 --days 1
 ```
 
+ドボン補正の週次予測では、補正前B0と補正後を別々の日時付きCSVに保存し、判定状況と実行時hashを `output/dobon/` に記録します。設定は `configs/dobon_correction.yaml` で固定し、CLIの `--no-correction` でOFF、`--correction` で設定値を強制ONできます。公開前に既存の予測出力を上書きしないよう、`scripts/predict_with_dobon.py` の `--output-prefix` には未使用の名前を指定します。
+
 または、まとめて更新したい場合:
 
 ```bash

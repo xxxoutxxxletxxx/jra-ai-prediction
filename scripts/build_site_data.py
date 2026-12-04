@@ -12,6 +12,7 @@ predictions.csv から GitHub Pages 用の Web サイトデータ (JSON) を生�
 """
 
 import csv
+import argparse
 import json
 import sqlite3
 import sys
@@ -187,8 +188,8 @@ def build_date_structure(date_str, date_rows):
     }
 
 
-def main():
-    rows = exclude_race_classes(load_predictions(PREDICTIONS_CSV))
+def main(predictions_csv: Path = PREDICTIONS_CSV):
+    rows = exclude_race_classes(load_predictions(predictions_csv))
 
     ARCHIVE_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -202,6 +203,17 @@ def main():
 
     if not rows_by_date:
         raise ValueError("predictions.csv に有効な race_date が見つかりません")
+
+    existing_archives = [
+        str(ARCHIVE_DIR / f"{date_str}.json")
+        for date_str in rows_by_date
+        if (ARCHIVE_DIR / f"{date_str}.json").exists()
+    ]
+    if existing_archives:
+        raise FileExistsError(
+            "予測アーカイブを上書きしないため中止します: "
+            + ", ".join(existing_archives)
+        )
 
     updated_at = datetime.now().strftime("%Y/%m/%d %H:%M")
 
@@ -277,7 +289,15 @@ def main():
 
 if __name__ == "__main__":
     try:
-        main()
+        parser = argparse.ArgumentParser(description=__doc__)
+        parser.add_argument(
+            "--predictions-csv",
+            type=Path,
+            default=PREDICTIONS_CSV,
+            help="Prediction CSV to publish (defaults to output/predictions.csv)",
+        )
+        args = parser.parse_args()
+        main(args.predictions_csv)
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(1)

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import math
 import sqlite3
@@ -156,7 +157,13 @@ def apply_international_score_prior(scores: np.ndarray, test: pd.DataFrame, feat
     return adjusted
 
 
-def ranker_scores(train: pd.DataFrame, test: pd.DataFrame, features: list[str]) -> np.ndarray:
+def ranker_scores(
+    train: pd.DataFrame,
+    test: pd.DataFrame,
+    features: list[str],
+    *,
+    model_hash_sink: list[str] | None = None,
+) -> np.ndarray:
     train_x, test_x = encode_train_test(train, test, features)
     ordered = train.sort_values(["race_id", "actual_rank", "horse_id"]).reset_index(drop=True)
     # Keep feature rows in exactly the same order as group sizes and relevance labels.
@@ -167,6 +174,10 @@ def ranker_scores(train: pd.DataFrame, test: pd.DataFrame, features: list[str]) 
                        learning_rate=0.04, num_leaves=15, max_depth=5, min_child_samples=80,
                        reg_lambda=2.0, random_state=SEED, verbosity=-1)
     model.fit(ordered_x, relevance.to_numpy(), group=group_sizes)
+    if model_hash_sink is not None:
+        model_hash_sink.append(
+            hashlib.sha256(model.booster_.model_to_string().encode("utf-8")).hexdigest()
+        )
     scores = model.predict(test_x, raw_score=True)
     return apply_international_score_prior(scores, test, features)
 
@@ -264,11 +275,17 @@ def forecast_ranker(
         )
 
     final_train = training[training["date"] < prediction_start]
-    scores = ranker_scores(final_train, evaluation, features)
+    model_hashes: list[str] = []
+    scores = ranker_scores(
+        final_train, evaluation, features, model_hash_sink=model_hashes
+    )
+    if len(model_hashes) != 1:
+        raise RuntimeError("The final Ranker fit did not produce exactly one model hash")
     train_end = prediction_start - pd.Timedelta(days=1)
     predictions = add_probabilities(
         evaluation, scores, temperature, train_end, mode, features
     )
+    predictions["model_sha256"] = model_hashes[0]
     metadata = {
         "train_start": final_train["date"].min(),
         "train_end": train_end,
@@ -279,6 +296,7 @@ def forecast_ranker(
         "calibration_races": calibration["race_id"].nunique(),
         "temperature": temperature,
         "calibration_brier": calibration_brier,
+        "model_sha256": model_hashes[0],
     }
     return predictions, metadata
 

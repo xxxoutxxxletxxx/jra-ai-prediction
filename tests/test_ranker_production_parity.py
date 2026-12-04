@@ -293,10 +293,18 @@ class ForecastParityTest(unittest.TestCase):
             }
         )
 
+        score_values = iter([np.array([0.2, -0.2]), np.array([1.0, 0.0])])
+
+        def fake_ranker_scores(train, test, features, *, model_hash_sink=None):
+            scores = next(score_values)
+            if model_hash_sink is not None:
+                model_hash_sink.append("a" * 64)
+            return scores
+
         with patch.object(
             walk_forward,
             "ranker_scores",
-            side_effect=[np.array([0.2, -0.2]), np.array([1.0, 0.0])],
+            side_effect=fake_ranker_scores,
         ) as score_mock, patch.object(
             walk_forward, "select_temperature", return_value=(0.5, 0.1)
         ):
@@ -316,6 +324,8 @@ class ForecastParityTest(unittest.TestCase):
         self.assertEqual(calibration["race_id"].tolist(), ["cal-1", "cal-2"])
         self.assertEqual(final_train["race_id"].tolist(), training["race_id"].tolist())
         self.assertEqual(metadata["temperature"], 0.5)
+        self.assertEqual(metadata["model_sha256"], "a" * 64)
+        self.assertEqual(result["model_sha256"].unique().tolist(), ["a" * 64])
         self.assertEqual(result["model_train_end_date"].unique().tolist(), ["2025-11-30"])
         self.assertEqual(result["evaluation_mode"].unique().tolist(), ["production_as_of"])
         self.assertAlmostEqual(result["ranker_win_probability"].sum(), 1.0)

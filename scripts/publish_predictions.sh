@@ -7,7 +7,7 @@
 #   - GitHub Pages で公開するのは docs/ と安全なソースコードのみ
 #
 # 使い方:
-#   bash scripts/publish_predictions.sh
+#   bash scripts/publish_predictions.sh [--date YYYY-MM-DD] [--days N] [--skip-predict]
 
 set -eu
 
@@ -19,8 +19,21 @@ if [ ! -x "$PYTHON" ]; then
 fi
 
 SKIP_PREDICT=0
-if [ "${1:-}" = "--skip-predict" ]; then
-  SKIP_PREDICT=1
+START_DATE="$(date +%Y-%m-%d)"
+DAYS=2
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --skip-predict) SKIP_PREDICT=1; shift ;;
+    --date) START_DATE="${2:?--date に YYYY-MM-DD が必要です}"; shift 2 ;;
+    --days) DAYS="${2:?--days に数値が必要です}"; shift 2 ;;
+    *) echo "Unknown argument: $1" >&2; exit 2 ;;
+  esac
+done
+OUTPUT_PREFIX="predictions_${START_DATE//-/}"
+if [ "$SKIP_PREDICT" -eq 1 ]; then
+  PREDICTIONS_FILE="output/predictions.csv"
+else
+  PREDICTIONS_FILE="output/${OUTPUT_PREFIX}_corrected.csv"
 fi
 
 if ! git rev-parse --show-toplevel >/dev/null 2>&1; then
@@ -43,14 +56,15 @@ echo "================================================================"
 if [ "$SKIP_PREDICT" -eq 1 ]; then
   echo "既存の output/predictions.csv を使用します。"
 else
-  "$PYTHON" -m src.ranker_production_predict
+  "$PYTHON" scripts/predict_with_dobon.py --start-date "$START_DATE" --days "$DAYS" \
+    --output-prefix "$OUTPUT_PREFIX"
 fi
 
 echo ""
 echo "================================================================"
 echo "[2/6] build_site_data.py を実行します"
 echo "================================================================"
-"$PYTHON" scripts/build_site_data.py
+"$PYTHON" scripts/build_site_data.py --predictions-csv "$PREDICTIONS_FILE"
 
 echo ""
 echo "================================================================"
@@ -83,11 +97,31 @@ echo "================================================================"
 git add \
   README.md \
   .gitignore \
-  docs/ \
-  scripts/ \
-  src/ \
-  pyproject.toml \
-  requirements.txt
+  docs/data/latest.json \
+  docs/data/archive/index.json \
+  scripts/predict_with_dobon.py \
+  scripts/build_site_data.py \
+  scripts/publish_predictions.sh \
+  scripts/weekly_raceverse_publish.sh \
+  src/ranker_walk_forward_backtest.py \
+  configs/dobon_correction.yaml \
+  raceverse/dobon/__init__.py \
+  raceverse/dobon/bias.py \
+  raceverse/dobon/build.py \
+  raceverse/dobon/correction.py \
+  raceverse/dobon/data.py \
+  raceverse/dobon/groups.py \
+  raceverse/dobon/history.py \
+  raceverse/dobon/workouts.py \
+  tests/test_dobon_production_correction.py
+
+for offset in $(seq 0 "$((DAYS - 1))"); do
+  archive_date="$(date -j -f "%Y-%m-%d" "$START_DATE" -v+"${offset}"d +%Y-%m-%d)"
+  archive_file="docs/data/archive/${archive_date}.json"
+  if [ -f "$archive_file" ]; then
+    git add "$archive_file"
+  fi
+done
 
 echo ""
 echo "================================================================"

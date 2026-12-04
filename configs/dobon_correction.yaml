@@ -1,0 +1,39 @@
+enabled: true
+selected_model: M5
+selection_method: B2
+maximum_penalty_rate: 0.40
+components:
+  - name: M2
+    scope: all
+    minimum_units: 2
+    penalty_rate: 0.40
+  - name: M3
+    scope: class2
+    minimum_units: 2
+    penalty_rate: 0.40
+duplicate_units:
+  - [D01]
+  - [D02]
+  - [D03, D04]
+  - [D05]
+  - [D06, D07]
+  - [D08]
+  - [D09]
+  - [D10]
+  - [D11]
+  - [D12, D13]
+thresholds:
+  D01: 0.025125
+  D02: 0.083869
+  D03: 0.064235
+  D04: 0.065462
+  D05: null
+  D06: null
+  D07: null
+  D08: 197.0
+  D09: 1.707873
+  D10: null
+  D11: null
+  D12: 0.012187
+  D13: null
+threshold_source: reports/dobon_conditional_ab_test/walk_forward_q60_thresholds.csv#wf4
