@@ -54,8 +54,8 @@ def _parse_backtest_levels(value: str) -> list[str]:
         raise argparse.ArgumentTypeError(str(exc)) from exc
 
 
-def _production_maps() -> Dict[tuple, dict]:
-    path = ROOT / "output" / "predictions.csv"
+def _production_maps(path: Optional[Path] = None) -> Dict[tuple, dict]:
+    path = path or ROOT / "output" / "predictions.csv"
     if not path.exists():
         return {}
     frame = pd.read_csv(path, dtype={"idJyoCD": str, "idRaceNum": str})
@@ -88,11 +88,12 @@ GOING_LABELS = {1: "good", 2: "yielding", 3: "soft", 4: "heavy"}
 
 
 def _run_races(P: Prepared, positions, as_of: pd.Timestamp, args, out_dir: Path,
-               going_scenarios: bool = False) -> None:
+               going_scenarios: bool = False,
+               production_predictions_path: Optional[Path] = None) -> None:
     ds, cfg = P.ds, P.cfg
     bundle = P.bundle(as_of)
     gamma = latest_gamma(args.level)
-    prod = _production_maps()
+    prod = _production_maps(production_predictions_path)
     baseline_models = {}
     ds.prepare_course_bias(positions)
     for pos in positions:
@@ -143,7 +144,12 @@ def _run_races(P: Prepared, positions, as_of: pd.Timestamp, args, out_dir: Path,
 def cmd_predict(args) -> None:
     cfg = load_config(args.config)
     date = pd.Timestamp(args.date)
-    P = prepare(cfg, upcoming_from=date, use_cache=not args.rebuild)
+    P = prepare(
+        cfg,
+        upcoming_from=date,
+        use_cache=not args.rebuild,
+        production_predictions_path=args.production_predictions,
+    )
     races = P.ds.races
     window = races[races["is_upcoming"] & (races["date"] >= date) & (races["date"] < date + pd.Timedelta(days=args.days))]
     window = window[window["class_label"].isin(PREDICTION_CLASSES)]
@@ -153,7 +159,15 @@ def cmd_predict(args) -> None:
         print("対象の未開催レースがありません(DBの出馬表更新が必要です)")
         return
     out_dir = Path(args.out or REPORT_DIR / f"predict_{date:%Y%m%d}")
-    _run_races(P, window.index, date, args, out_dir, args.going_scenarios)
+    _run_races(
+        P,
+        window.index,
+        date,
+        args,
+        out_dir,
+        args.going_scenarios,
+        args.production_predictions,
+    )
 
 
 def cmd_simulate(args) -> None:
@@ -192,6 +206,12 @@ def build_parser() -> argparse.ArgumentParser:
             p.add_argument("--days", type=int, default=2)
             p.add_argument("--going-scenarios", action="store_true",
                            help="未開催レースを良・稍重・重・不良の4条件で独立予測")
+            p.add_argument(
+                "--production-predictions",
+                type=Path,
+                default=None,
+                help="未開催レースの能力指標に使うRanker予測CSV (既定: output/predictions.csv)",
+            )
         p.add_argument("--race-id", default=None, required=(name == "simulate"))
     return parser
 

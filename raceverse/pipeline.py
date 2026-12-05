@@ -7,6 +7,7 @@ import json
 import logging
 import time
 from dataclasses import asdict, dataclass
+from pathlib import Path
 from typing import Dict, Optional
 
 import pandas as pd
@@ -55,9 +56,15 @@ def _store_matches(store: Store, ds: Dataset) -> bool:
 
 
 def prepare(cfg: RaceverseConfig, upcoming_from: Optional[pd.Timestamp] = None, use_cache: bool = True,
-            max_store_races: Optional[int] = None) -> Prepared:
+            max_store_races: Optional[int] = None,
+            production_predictions_path: Optional[Path] = None) -> Prepared:
     t0 = time.time()
-    ds = build_dataset(cfg, upcoming_from=upcoming_from, use_cache=use_cache)
+    ds = build_dataset(
+        cfg,
+        upcoming_from=upcoming_from,
+        use_cache=use_cache,
+        production_predictions_path=production_predictions_path,
+    )
     LOGGER.info("dataset ready (%.0fs)", time.time() - t0)
     path = _store_path(cfg, ds)
     store = None

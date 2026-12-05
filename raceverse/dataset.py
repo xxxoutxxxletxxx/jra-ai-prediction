@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Dict, List, Optional
 
 import numpy as np
@@ -155,7 +156,8 @@ def _baseline_cache_path(cfg: RaceverseConfig, races: pd.DataFrame):
 
 
 def build_dataset(cfg: RaceverseConfig, upcoming_from: Optional[pd.Timestamp] = None,
-                  use_cache: bool = True) -> Dataset:
+                  use_cache: bool = True,
+                  production_predictions_path: Optional[Path] = None) -> Dataset:
     data: RaceData = load_race_data(min_year=cfg.data_min_year, upcoming_from=upcoming_from)
     races, runs = data.races, data.runs
 
@@ -185,7 +187,7 @@ def build_dataset(cfg: RaceverseConfig, upcoming_from: Optional[pd.Timestamp] = 
         frontness_k=cfg.formation.jockey_frontness_shrinkage_k, tempo_k=cfg.pace.lead_tempo_shrinkage_k,
         lead_rank_cut=cfg.formation.lead_rank_cut, unit=cfg.refit_unit,
     )
-    runs = _attach_ability(runs, races, cfg)
+    runs = _attach_ability(runs, races, cfg, production_predictions_path)
     runs["horse_idx"] = pd.factorize(runs["horse_id"])[0].astype(np.int64)
     slices = _run_slices(runs)
     track_builder = TrackSpeedBuilder(races, cfg.track_speed, cfg.refit_unit)
@@ -203,7 +205,8 @@ def _run_slices(runs: pd.DataFrame) -> Dict[str, slice]:
     return {ids[a]: slice(int(a), int(b)) for a, b in zip(change[:-1], change[1:])}
 
 
-def _attach_ability(runs: pd.DataFrame, races: pd.DataFrame, cfg: RaceverseConfig) -> pd.DataFrame:
+def _attach_ability(runs: pd.DataFrame, races: pd.DataFrame, cfg: RaceverseConfig,
+                    production_predictions_path: Optional[Path] = None) -> pd.DataFrame:
     """既存Rankerの能力指標(OOF)を結合。未開催レースは本番Ranker出力(output/predictions.csv)から。"""
     if cfg.ability_source == "weekly":
         table = existing_ability.load_weekly_ability_table()
@@ -215,7 +218,7 @@ def _attach_ability(runs: pd.DataFrame, races: pd.DataFrame, cfg: RaceverseConfi
     merged.index = runs.index
     upcoming_ids = set(races.loc[races["is_upcoming"], "race_id"])
     if upcoming_ids:
-        prod = existing_ability.load_production_ability()
+        prod = existing_ability.load_production_ability(production_predictions_path)
         race_keys = races.loc[races["is_upcoming"], ["race_id", "date", "track", "race_num"]]
         race_keys = race_keys.assign(race_date=race_keys["date"].dt.strftime("%Y-%m-%d"),
                                      idRaceNum=race_keys["race_num"].astype(int))

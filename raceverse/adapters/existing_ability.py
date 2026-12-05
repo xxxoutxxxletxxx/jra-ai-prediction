@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import logging
 from pathlib import Path
+from typing import Optional
 
 import numpy as np
 import pandas as pd
@@ -123,14 +124,14 @@ def load_ability_table(
     return table.reset_index(drop=True)
 
 
-def load_production_ability(path: Path = PRODUCTION_CSV) -> pd.DataFrame:
+def load_production_ability(path: Optional[Path] = None) -> pd.DataFrame:
     """未開催レース用。校正済み確率をlog scoreにして返す。
 
     log(probability)はsoftmax後の温度調整済みscoreとレース内定数分だけ異なるため、
     海外実績レースの確率温度補正もRACEVERSEの能力値に反映される。
     キーは (race_date, idJyoCD, idRaceNum, Umaban)。race_idにはkaiji/nichijiが必要なため呼び出し側で結合する。
     """
-    frame = pd.read_csv(path, dtype={"idJyoCD": str, "idRaceNum": str, "KisyuCode": str})
+    frame = pd.read_csv(path or PRODUCTION_CSV, dtype={"idJyoCD": str, "idRaceNum": str, "KisyuCode": str})
     frame["idJyoCD"] = frame["idJyoCD"].str.zfill(2)
     frame["idRaceNum"] = frame["idRaceNum"].str.zfill(2)
     probabilities = pd.to_numeric(frame["predicted_win_probability"], errors="raise").to_numpy(dtype=float)

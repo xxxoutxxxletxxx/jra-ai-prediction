@@ -53,6 +53,10 @@ raceverse/
 #   未開催レースの良・稍重・重・不良を独立計算して保存:
 .venv/bin/python -m raceverse.cli --config configs/raceverse_weekly.yaml predict \
     --date 2026-10-25 --days 1 --level pace --going-scenarios
+#   日付付きRanker出力を明示して使う場合:
+.venv/bin/python -m raceverse.cli --config configs/raceverse_weekly.yaml predict \
+    --date 2026-10-25 --days 1 --level pace \
+    --production-predictions output/predictions_20261025_corrected.csv
 
 # 3. 確定済みレースを当時の情報だけで再現(検証用)
 .venv/bin/python -m raceverse.cli simulate --race-id 2025-0906-01-02-05-09
@@ -98,7 +102,9 @@ PYTHONPATH=. .venv/bin/python scripts/raceverse_ability_threshold_analysis.py
 `reports/raceverse/ability_threshold_202109_202609/` に出力する。
 
 未開催レースの予測には `output/predictions.csv`(本番Ranker出力。`src.ranker_production_predict` で生成)の
-`ranker_score` を能力指標として使う。能力指標が無い馬は除外し(4頭未満ならスキップ)、警告を出す。
+`predicted_win_probability` の対数を能力指標として使う。別のRanker出力を使う場合は
+`--production-predictions` でCSVを指定する。この指定は予測時の能力指標とレポート内のRanker参照値の両方に適用される。
+能力指標が無い馬は通常予測では除外し(4頭未満ならスキップ)、馬場シナリオ予測では中立値として扱い警告を出す。
 
 ## テスト
 
