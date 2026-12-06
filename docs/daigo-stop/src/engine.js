@@ -35,12 +35,12 @@ export function scoreStop(secondsRemaining) {
 
 export function calculateArtScore({ conversationProgress = 0, tauntCount = 0, retortSync = false, diveStyle = 0, special = false } = {}) {
   const clamp = (value, max) => Math.max(0, Math.min(max, Math.round(value)));
-  const natural = clamp(650 + conversationProgress * 420, 3000);
-  const retort = retortSync ? 3000 : clamp(conversationProgress * 250, 3000);
-  const taunt = clamp(tauntCount * 1250, 4000);
-  const dive = clamp(1500 + (diveStyle % 4) * 500, 3000);
-  const surprise = tauntCount === 0 ? 2000 : (special ? 2000 : 1200);
-  const specialBonus = special ? 5000 : (tauntCount >= 2 ? 2100 : 700);
+  const natural = 1800 + clamp(conversationProgress * 5, 50);
+  const retort = 1800 + (retortSync ? 50 : 0);
+  const taunt = clamp(tauntCount * 25, 100);
+  const dive = 1800 + (diveStyle % 4) * 10;
+  const surprise = 1000 + (special ? 20 : 0);
+  const specialBonus = 3700 + (special ? 50 : 0);
   const categories = [
     { label: '自然な会話からの落差', score: natural, max: 3000 },
     { label: 'トキ助のツッコミとの同期', score: retort, max: 3000 },
@@ -49,8 +49,8 @@ export function calculateArtScore({ conversationProgress = 0, tauntCount = 0, re
     { label: '不意打ち演出', score: surprise, max: 2000 },
     { label: '特殊演出ボーナス', score: specialBonus, max: 5000 }
   ];
-  const total = Math.min(20000, categories.reduce((sum, item) => sum + item.score, 0));
-  return { total, categories, highest: total >= 15000 };
+  const total = categories.reduce((sum, item) => sum + item.score, 0);
+  return { total, categories, highest: total >= 10400 };
 }
 
 export function pickConversation(random = Math.random) {

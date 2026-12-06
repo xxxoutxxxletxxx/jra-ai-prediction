@@ -306,13 +306,16 @@ function pixel(x, y, width, height, color) {
   ctx.fillRect(Math.round(x), Math.round(y), width, height);
 }
 
-function drawCharacter(x, ground, kind, time, panic = 0, pose = 'walk') {
+function drawCharacter(x, ground, kind, time, panic = 0, pose = 'walk', diveProgress = 0) {
   const phase = kind === 'penta' ? 0 : kind === 'tokisuke' ? 1 : 2;
   const step = pose === 'walk' ? Math.sin(time * (8 + panic * 9) + phase) : 0;
   const bob = pose === 'walk' ? Math.round(Math.sin(time * 8 + phase) * 2) : 0;
   const falling = pose === 'fall';
-  const anchorY = ground - 29 + bob + (falling ? -17 + Math.abs(Math.sin(time * 12)) * 9 : 0);
-  const rotation = falling ? Math.sin(time * 13) * 0.42 : 0;
+  const anchorY = ground - 29 + bob + (falling
+    ? -Math.sin(diveProgress * Math.PI) * 38 + diveProgress ** 2 * 65
+    : 0);
+  const rotation = falling ? diveProgress * Math.PI * 2.5 : 0;
+  const flightX = falling ? diveProgress * 260 : 0;
   const footLift = Math.round(step * 3);
   const p = (dx, dy, width, height, color) => pixel(dx, dy, width, height, color);
 
@@ -321,7 +324,7 @@ function drawCharacter(x, ground, kind, time, panic = 0, pose = 'walk') {
   ctx.ellipse(x, ground - 1, 24, 4, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.save();
-  ctx.translate(x, anchorY);
+  ctx.translate(x + flightX, anchorY);
   ctx.rotate(rotation);
 
   if (kind === 'penta') {
@@ -344,10 +347,11 @@ function drawCharacter(x, ground, kind, time, panic = 0, pose = 'walk') {
     p(-3, 2, 9, 10, '#65779d');
     p(3, 8, 6, 5, '#8292b5');
   } else if (kind === 'tokisuke') {
+    const wingLift = Math.round(panic * 10);
     p(-13, 20 + Math.max(0, footLift), 11, 6, '#f3bd51');
     p(3, 20 + Math.max(0, -footLift), 11, 6, '#f3bd51');
-    p(-23, -5 + Math.round(step * 5), 10, 17, '#fff8ed');
-    p(14, -5 - Math.round(step * 5), 10, 17, '#fff8ed');
+    p(-23, -5 - wingLift + Math.round(step * 5), 10, 17, '#fff8ed');
+    p(14, -5 - wingLift - Math.round(step * 5), 10, 17, '#fff8ed');
     p(-18, -13, 36, 34, '#fff8ed');
     p(-16, -25, 32, 23, '#fff8ed');
     p(-10, -34, 8, 12, '#ef8b9b');
@@ -367,10 +371,11 @@ function drawCharacter(x, ground, kind, time, panic = 0, pose = 'walk') {
       p(29, -2, 8, 6, '#ef9ba5');
     }
   } else {
+    const wingLift = Math.round(panic * 12);
     p(-13, 20 + Math.max(0, footLift), 11, 6, '#f1bd4d');
     p(4, 20 + Math.max(0, -footLift), 11, 6, '#f1bd4d');
-    p(-23, -4 + Math.round(step * 5), 10, 18, '#fff8ed');
-    p(14, -4 - Math.round(step * 5), 10, 18, '#fff8ed');
+    p(-23, -4 - wingLift + Math.round(step * 5), 10, 18, '#fff8ed');
+    p(14, -4 - wingLift - Math.round(step * 5), 10, 18, '#fff8ed');
     p(-18, -12, 36, 33, '#fff8ed');
     p(-16, -29, 32, 24, '#fff8ed');
     p(-11, -24, 23, 16, '#fff8ed');
@@ -392,6 +397,29 @@ function drawCharacter(x, ground, kind, time, panic = 0, pose = 'walk') {
   if (panic > 0 && kind === 'tokisuke') {
     p(-22, -40, 4, 4, '#92dce9');
     p(19, -37, 3, 3, '#92dce9');
+  }
+  ctx.restore();
+}
+
+function drawDiveSplash(w, h, edgeX, progress) {
+  if (progress < 0.52) return;
+  const age = Math.min(1, (progress - 0.52) / 0.48);
+  const centerX = edgeX + 16;
+  const waterY = h * 0.72 + 3;
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, age * 2.2);
+  ctx.strokeStyle = '#e9fcf6';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.ellipse(centerX, waterY + 1, 12 + age * 38, 4 + age * 3, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = '#d7f8f2';
+  for (let i = 0; i < 7; i++) {
+    const angle = Math.PI * (0.12 + i * 0.12);
+    const distance = 15 + age * 60;
+    const dropX = centerX + Math.cos(angle) * distance;
+    const dropY = waterY - Math.sin(angle) * (18 + age * 25);
+    pixel(dropX, dropY, 5 + (i % 2), 5 + (i % 2), i % 2 ? '#f5fff7' : '#9ee5e8');
   }
   ctx.restore();
 }
@@ -455,6 +483,10 @@ function render(time) {
   const ground = h * 0.78;
   const baseX = w * 0.25 + walkProgress * w * 0.38;
   const panic = state.mode === 'playing' ? Math.max(0, 1 - (state.duration - elapsed) / 5) : 0;
+  const diveProgress = state.mode === 'diving'
+    ? Math.max(0, Math.min(1, (time * 1000 - state.diveStarted) / 1800))
+    : 0;
+  const edgeX = w * 1.12 - walkProgress * w * 0.37;
   let pentaPose = 'walk';
   let tokisukePose = 'walk';
   let pentaX = baseX + 104;
@@ -466,10 +498,12 @@ function render(time) {
     pentaX -= 8;
     tokisukeX -= 23;
   }
-  if (state.mode === 'diving' && time * 1000 - state.diveStarted > 150) pentaPose = 'fall';
-  drawCharacter(perryX, ground, 'perry', time, panic * 0.35);
-  drawCharacter(tokisukeX, ground, 'tokisuke', time, panic, tokisukePose);
-  drawCharacter(pentaX, ground, 'penta', time, 0, pentaPose);
+  if (state.mode === 'diving' && diveProgress > 0.06) pentaPose = 'fall';
+  if (state.mode === 'diving') drawDiveSplash(w, h, edgeX, diveProgress);
+  const reaction = state.mode === 'diving' ? 1 : panic;
+  drawCharacter(perryX, ground, 'perry', time, reaction * 0.8);
+  drawCharacter(tokisukeX, ground, 'tokisuke', time, reaction, tokisukePose);
+  drawCharacter(pentaX, ground, 'penta', time, 0, pentaPose, diveProgress);
 
   if (state.currentLine && state.mode === 'playing') {
     const speakerX = {
@@ -493,8 +527,8 @@ function render(time) {
     }
   }
   if (state.mode === 'diving') {
-    if (state.special) {
-      ctx.fillStyle = 'rgba(14, 20, 35, .76)';
+    if (state.special && diveProgress > 0.82) {
+      ctx.fillStyle = 'rgba(14, 20, 35, .42)';
       ctx.fillRect(0, 0, w, h);
       ctx.fillStyle = '#f5e8c7';
       ctx.font = 'bold 20px "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif';
@@ -502,10 +536,15 @@ function render(time) {
       ctx.fillText('特別審査委員', w / 2, h * 0.2);
       ctx.textAlign = 'left';
     } else {
-      ctx.fillStyle = 'rgba(245, 245, 228, .25)';
-      ctx.fillRect(0, 0, w, h);
+      if (state.diveStyle === 5 && diveProgress > 0.3 && diveProgress < 0.42) {
+        ctx.fillStyle = 'rgba(25, 34, 48, .55)';
+        ctx.fillRect(0, 0, w, h);
+      }
     }
-    drawCaption(w, h, state.diveStyle === 4 ? '♪ ファンファーレ ♪' : DIVE_STYLES[state.diveStyle]);
+    const diveCaption = diveProgress > 0.62 ? 'ドボン！' : state.diveStyle === 4
+      ? '♪ ファンファーレ ♪'
+      : DIVE_STYLES[state.diveStyle];
+    drawCaption(w, h, diveCaption);
   }
 
   if (state.mode === 'title') {
