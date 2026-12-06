@@ -304,7 +304,9 @@ function updateResultCast(card, score, isDive) {
     dike: isDive
       ? { sad: '止めそこねた……', happy: '落ち方、芸術的！', proud: '止める必要あった？' }
       : { sad: '止めそこねた……', happy: 'ええストップ！', proud: '完璧な止めっぷり！' },
-    harbor: { sad: 'イルカに完敗……', happy: 'イルカと接戦！', proud: '泳ぎ対決、まさかの勝利！' },
+    harbor: isDive
+      ? { sad: 'イルカに完敗……', happy: 'イルカと接戦！', proud: '泳ぎ対決、まさかの勝利！' }
+      : { sad: '間に合ったけど早かった……', happy: 'ええストップ！', proud: '完璧な止めっぷり！' },
     beach: { sad: 'カメさん、ありがとう……', happy: 'カメと無事に帰還！', proud: '救助の連携、完璧！' },
     lighthouse: { sad: '壁沿いに落ちた……', happy: '灯台ウォールライド！', proud: '空中演出、満点！' }
   };
@@ -351,7 +353,7 @@ function showResult(score, grade, remaining, isDive = false) {
       <canvas class="result-cast-canvas" width="264" height="112" aria-label="ペン太、トキ助、ペリーのリザルト表情"></canvas>
       <p class="result-cast-message"></p>
     </div>
-    ${state.stageAssessment ? `<p class="stage-assessment">${state.stageAssessment}</p>` : ''}
+    ${isDive && state.stageAssessment ? `<p class="stage-assessment">${state.stageAssessment}</p>` : ''}
     <div class="result-meta">
       <span>${isDive ? '飛び込み' : '残り時間'}<b>${isDive ? '—' : `${Math.max(remaining, 0).toFixed(2)}秒`}</b></span>
       <span>ベスト<b>${state.best.toLocaleString('ja-JP')}点</b></span>
