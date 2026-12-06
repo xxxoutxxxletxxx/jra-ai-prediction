@@ -1220,6 +1220,97 @@ function drawSpinningPenta(x, y, time, progress, revolutions = 1) {
 function drawHarborFinale(w, h, time, progress) {
   const quality = state.stageQuality;
   const grand = state.divePresses >= 8;
+  if (progress >= 0.24) {
+    const swimProgress = Math.min(1, (progress - 0.24) / 0.76);
+    const sea = ctx.createLinearGradient(0, 0, 0, h);
+    sea.addColorStop(0, '#42bed1');
+    sea.addColorStop(0.36, '#1689b8');
+    sea.addColorStop(1, '#075184');
+    ctx.fillStyle = sea;
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.save();
+    ctx.globalAlpha = 0.13;
+    for (let i = 0; i < 6; i++) {
+      const rayX = w * (0.08 + i * 0.18) + Math.sin(time * 0.35 + i) * 18;
+      ctx.fillStyle = i % 2 ? '#c8ffff' : '#f1ffe0';
+      ctx.beginPath();
+      ctx.moveTo(rayX - 18, 0);
+      ctx.lineTo(rayX + 18, 0);
+      ctx.lineTo(rayX + 105, h * 0.78);
+      ctx.lineTo(rayX - 105, h * 0.78);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    for (let row = 0; row < 9; row++) {
+      const y = h * (0.12 + row * 0.095);
+      const offset = (time * (34 + row * 5) + row * 91) % (w + 120);
+      ctx.strokeStyle = row % 2 ? 'rgba(195, 249, 246, .22)' : 'rgba(5, 59, 104, .2)';
+      ctx.lineWidth = row % 3 === 0 ? 3 : 2;
+      ctx.beginPath();
+      ctx.moveTo(offset - 120, y);
+      ctx.lineTo(offset - 36, y);
+      ctx.moveTo(offset + 70, y + 23);
+      ctx.lineTo(offset + 134, y + 23);
+      ctx.stroke();
+    }
+
+    for (let i = 0; i < 16; i++) {
+      const x = ((i * 193 + time * (8 + i % 4)) % (w + 50)) - 25;
+      const y = h - ((i * 107 + time * (24 + i % 5 * 5)) % (h + 60));
+      const radius = 2 + i % 4;
+      ctx.strokeStyle = 'rgba(221, 255, 255, .6)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    const lead = (quality - 1.5) * 15;
+    const swimBob = Math.sin(time * 3.2) * 13;
+    const pentaX = w * (0.41 + swimProgress * 0.11) + lead;
+    const dolphinX = w * (0.59 + swimProgress * 0.09) - lead * 0.35;
+    const swimmerY = h * 0.56 + swimBob;
+    ctx.fillStyle = 'rgba(196, 255, 245, .16)';
+    ctx.beginPath();
+    ctx.ellipse(pentaX + 12, swimmerY + 4, 63, 31, 0, 0, Math.PI * 2);
+    ctx.ellipse(dolphinX, swimmerY + 6, 64, 27, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    for (let i = 0; i < 5; i++) {
+      const bubbleX = pentaX - 43 - ((time * 26 + i * 17) % 70);
+      const bubbleY = swimmerY + 12 + Math.sin(time * 4 + i) * 12;
+      ctx.fillStyle = 'rgba(226, 255, 255, .78)';
+      ctx.beginPath();
+      ctx.arc(bubbleX, bubbleY, 2 + i % 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    drawDolphin(dolphinX, swimmerY + 9, portraitCanvas ? 1.9 : 2.05, '#54b6ca');
+    drawCharacter(
+      pentaX,
+      swimmerY + 35,
+      'penta',
+      time * 1.6,
+      0,
+      'walk',
+      0,
+      portraitCanvas ? 1.55 : 1.8
+    );
+
+    if (grand) {
+      for (let i = 0; i < 10; i++) {
+        pixel((i * 97 + Math.floor(time * 35)) % w, (i * 83 + Math.floor(time * 23)) % h, 4, 5, i % 2 ? '#ffe078' : '#fff');
+      }
+    }
+    if (progress > 0.58) {
+      drawCaption(w, h, progress > 0.88 && grand ? 'ペン太、イルカに勝った！？' : '大海原でイルカと泳ぎ対決！');
+    }
+    return;
+  }
+
   const dolphinCount = 2 + quality + (grand ? 3 : 0);
   const pentaX = w * 0.51;
   const surface = h * 0.67;
