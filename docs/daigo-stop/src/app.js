@@ -1039,13 +1039,13 @@ function drawCharacter(x, ground, kind, time, panic = 0, pose = 'walk', diveProg
     drawFineOval(-15, -30, 30, 25, ['#71819a', '#7989a1', '#5a6c85', '#53647a']);
     drawFineOval(-13, -8, 26, 27, ['#f2ede1', '#f4f0e7', '#dfd9cd', '#d8d1c5']);
     drawFineOval(-14, -24, 28, 17, ['#f2ede1', '#f4f0e7', '#dfd9cd', '#d8d1c5']);
-    drawFineOval(-11, -17, 7, 9, ['#344052', '#344052', '#283345', '#283345']);
-    drawFineOval(4, -17, 7, 9, ['#344052', '#344052', '#283345', '#283345']);
-    finePixel(-9, -15, 2, 2, '#fffaf0');
-    finePixel(6, -15, 2, 2, '#fffaf0');
+    drawFineOval(-11, -20, 7, 9, ['#344052', '#344052', '#283345', '#283345']);
+    drawFineOval(4, -20, 7, 9, ['#344052', '#344052', '#283345', '#283345']);
+    finePixel(-9, -18, 2, 2, '#fffaf0');
+    finePixel(6, -18, 2, 2, '#fffaf0');
     finePixel(-15, -8, 3, 2, '#e7aaa4');
     finePixel(11, -8, 3, 2, '#e7aaa4');
-    p(-2, -5, 7, 5, '#e5b85e');
+    p(-2, -9, 7, 5, '#e5b85e');
     drawFineBlock(-21, -3, 42, 7, ['#6c7d98', '#7888a1', '#586b85']);
     drawFineBlock(-3, 2, 9, 10, ['#6c7d98', '#7888a1', '#586b85']);
     drawFineBlock(3, 8, 6, 5, ['#7a8aa0', '#8694a7', '#65758d']);
