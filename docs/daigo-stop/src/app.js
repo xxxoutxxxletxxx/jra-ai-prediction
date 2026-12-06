@@ -700,11 +700,15 @@ function drawHarborBackground(w, h, time, progress) {
   ctx.fillStyle = '#fff8e6';
   ctx.fillRect(boatLeft + 96, deckTop - 30, 13, 9);
   ctx.fillStyle = '#d7b98b';
+  const bridgeWidthScale = 2;
+  const dockBridgeCenterX = pierEnd - 16.5;
+  const dockBridgeCenterY = dockTop - 3;
+  const boatBridgeCenterX = pierEnd + 43;
   ctx.beginPath();
-  ctx.moveTo(pierEnd - 24, dockTop - 8);
-  ctx.lineTo(pierEnd + 33, deckTop);
-  ctx.lineTo(pierEnd + 53, deckTop);
-  ctx.lineTo(pierEnd - 9, dockTop + 2);
+  ctx.moveTo(dockBridgeCenterX - 7.5 * bridgeWidthScale, dockBridgeCenterY - 5 * bridgeWidthScale);
+  ctx.lineTo(boatBridgeCenterX - 10 * bridgeWidthScale, deckTop);
+  ctx.lineTo(boatBridgeCenterX + 10 * bridgeWidthScale, deckTop);
+  ctx.lineTo(dockBridgeCenterX + 7.5 * bridgeWidthScale, dockBridgeCenterY + 5 * bridgeWidthScale);
   ctx.closePath();
   ctx.fill();
 
