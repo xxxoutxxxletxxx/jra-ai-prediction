@@ -146,6 +146,9 @@ def build_horse_entry(row):
         "popularity": popularity,
         "expected_value": expected_value,
     }
+    selected_model = str(row.get("selected_model") or "").strip()
+    if selected_model:
+        entry["model_id"] = selected_model
     # 本命（rank=1）のみ買い目判定が predictions.csv から渡される
     if row.get("bet_decision"):
         entry["bet_decision"] = row.get("bet_decision")

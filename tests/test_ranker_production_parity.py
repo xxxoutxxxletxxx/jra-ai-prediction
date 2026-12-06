@@ -22,6 +22,108 @@ from src.backtest import (
 
 
 class ForecastParityTest(unittest.TestCase):
+
+def test_grade_model_config_uses_exact_strict_asof_ablation_features(self) -> None:
+        config_path = Path(__file__).resolve().parents[1] / "configs" / "grade_model_overrides_20261206.json"
+        models = production._load_grade_model_features(config_path)
+
+        self.assertEqual({grade: model for grade, (model, _) in models.items()}, {
+            "g1": "B19",
+            "g3": "B10",
+        })
+        self.assertEqual({grade: len(features) for grade, (_, features) in models.items()}, {
+            "g1": 89,
+            "g3": 110,
+        })
+
+def test_prediction_features_exclude_results_from_prediction_window(self) -> None:
+        rows = [
+            {"id": "history", "race": "history", "date": date(2026, 12, 5), "done": True},
+            {"id": "same-day-result", "race": "finished", "date": date(2026, 12, 6), "done": True},
+            {"id": "finished-race-sibling", "race": "finished", "date": date(2026, 12, 6), "done": False},
+            {"id": "future", "race": "future", "date": date(2026, 12, 6), "done": False},
+        ]
+        with patch.object(
+            production, "valid_result", side_effect=lambda row: row["done"]
+        ), patch.object(
+            production, "race_key", side_effect=lambda row: row["race"]
+        ):
+            available = production._prediction_feature_rows(
+                rows, pd.Timestamp("2026-12-06")
+            )
+
+        self.assertEqual([row["id"] for row in available], ["history", "future"])
+
+def test_grade_config_routes_official_class_groups_to_exact_feature_sets(self) -> None:
+        columns = ["default_feature", "b19_feature", "b10_feature"]
+        training = pd.DataFrame({
+            "date": pd.to_datetime(["2026-12-05", "2026-12-05"]),
+            "race_id": ["train", "train"],
+            "horse_id": ["t1", "t2"],
+            **{column: [0.1, 0.2] for column in columns},
+        })
+        upcoming = pd.DataFrame({
+            "date": pd.to_datetime(["2026-12-06"] * 6),
+            "race_id": ["g1", "g1", "g3", "g3", "other", "other"],
+            "horse_id": ["a", "b", "c", "d", "e", "f"],
+            "race_class_label": ["g1", "g1", "g3", "g3", "class2", "class2"],
+            "odds": [2.0] * 6,
+            "Ninki": [1] * 6,
+            **{column: [0.1] * 6 for column in columns},
+        })
+        calls = []
+
+        def fake_forecast(train, test, features, *args):
+            calls.append((test["race_class_label"].iloc[0], list(features), args[-1]))
+            result = test.copy()
+            result["ranker_win_probability"] = 0.5
+            result["prediction_rank"] = result.groupby("race_id").cumcount() + 1
+            result["ranker_score"] = 0.0
+            return result, {"temperature": 1.0, "train_horses": len(train)}
+
+        with patch.object(production, "_prepare_frame", return_value=(training, upcoming)), patch(
+            "raceverse.review.live_features.build_live_review_outputs", return_value=object()
+        ), patch(
+            "raceverse.review.live_features.build_live_review_features", return_value=pd.DataFrame()
+        ), patch(
+            "raceverse.review.live_features.attach_review_features",
+            side_effect=lambda train, test, review, production_columns: (train, test, production_columns),
+        ), patch(
+            "raceverse.v3.live.build_live_v3_features", return_value=pd.DataFrame()
+        ), patch(
+            "raceverse.v3.live.attach_v3_features",
+            side_effect=lambda train, test, v3, scenario, columns: (train, test, columns),
+        ), patch.object(
+            production, "model_b_features", return_value=["default_feature"]
+        ), patch.object(
+            production,
+            "_load_grade_model_features",
+            return_value={
+                "g1": ("B19", ["b19_feature"]),
+                "g3": ("B10", ["b10_feature"]),
+            },
+        ), patch.object(
+            production, "forecast_ranker", side_effect=fake_forecast
+        ):
+            result = production.predict_scenarios(
+                pd.Timestamp("2026-12-06"),
+                1,
+                (None,),
+                grade_model_config=Path("grade-config.json"),
+            )[None]
+
+        self.assertEqual(
+            calls,
+            [
+                ("class2", ["default_feature"], "production_as_of_model_b"),
+                ("g1", ["b19_feature"], "production_as_of_model_b+ablation:B19"),
+                ("g3", ["b10_feature"], "production_as_of_model_b+ablation:B10"),
+            ],
+        )
+        self.assertEqual(
+            result.groupby("race_class_label")["selected_model"].first().to_dict(),
+            {"class2": "Production Model B", "g1": "B19", "g3": "B10"},
+        )
     def test_international_score_prior_promotes_only_supported_horses(self) -> None:
         rows = pd.DataFrame({
             "race_id": ["r", "r", "r"],

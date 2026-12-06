@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
+import json
 import logging
 from datetime import date
 from pathlib import Path
@@ -63,6 +65,20 @@ def _class_label_for_race(row: dict) -> str | None:
     return race_class_label(grade, codes)
 
 
+def _prediction_feature_rows(data: list[dict], prediction_start: pd.Timestamp) -> list[dict]:
+    confirmed = {race_key(row) for row in data if valid_result(row)}
+    return [
+        row for row in data
+        if (
+            valid_result(row)
+            and row["date"] < prediction_start.date()
+        ) or (
+            row["date"] >= prediction_start.date()
+            and race_key(row) not in confirmed
+        )
+    ]
+
+
 def _prepare_frame(prediction_start: pd.Timestamp, days: int) -> tuple[pd.DataFrame, pd.DataFrame]:
     """学習行(予想開始日より前の確定済み2勝クラス以上)と予想行(期間内の未確定2勝クラス以上)を返す。
 
@@ -77,12 +93,7 @@ def _prepare_frame(prediction_start: pd.Timestamp, days: int) -> tuple[pd.DataFr
     ]
     # 確定済みレースでは着順のある出走だけを使い(取消・除外・過去の出馬表の行は特徴量計算に入れない。検証済みの特徴量キャッシュと同じ)、
     # 出馬表の行は予想期間内で結果のないレースのものだけを使う。
-    confirmed = {race_key(row) for row in data if valid_result(row)}
-    data = [
-        row for row in data
-        if valid_result(row)
-        or (row["date"] >= prediction_start.date() and race_key(row) not in confirmed)
-    ]
+    data = _prediction_feature_rows(data, prediction_start)
     rows = build_v1_features(data, include_unfinished=True)
     frame = pd.DataFrame(rows)
     if frame.empty:
@@ -133,6 +144,48 @@ def model_b_features() -> list[str]:
     return selected
 
 
+def _load_grade_model_features(config_path: Path) -> dict[str, tuple[str, list[str]]]:
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    expected_grade_models = {"g1": "B19", "g3": "B10"}
+    if config.get("grade_models") != expected_grade_models:
+        raise ValueError(f"Grade model mapping must be {expected_grade_models}")
+
+    manifest_path = ROOT / config["feature_manifest"]
+    manifest_hash = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+    if manifest_hash != config.get("feature_manifest_sha256"):
+        raise RuntimeError(f"Feature manifest hash mismatch: {manifest_path}")
+
+    with manifest_path.open(encoding="utf-8-sig", newline="") as handle:
+        rows = {row["configuration"]: row for row in csv.DictReader(handle)}
+    required = {"B00", "B10", "B19"}
+    if not required.issubset(rows):
+        raise RuntimeError(f"Feature manifest is missing configurations: {sorted(required - rows.keys())}")
+
+    from raceverse.v3.live import GOING_COLUMNS
+
+    strict_base = [name for name in model_b_features() if name not in GOING_COLUMNS]
+    base_features = json.loads(rows["B00"]["remaining_features_json"])
+    if base_features != strict_base:
+        raise RuntimeError("Manifest B00 does not match the current 112-feature strict-as-of base")
+
+    loaded = {}
+    for grade, configuration in expected_grade_models.items():
+        row = rows[configuration]
+        features = json.loads(row["remaining_features_json"])
+        dropped = json.loads(row["dropped_features_json"])
+        expected_features = [name for name in base_features if name not in set(dropped)]
+        if (
+            int(row["strict_asof_feature_count"]) != len(features)
+            or int(row["dropped_count"]) != len(dropped)
+            or features != expected_features
+            or len(features) != len(set(features))
+            or any(name in GOING_COLUMNS for name in features)
+        ):
+            raise RuntimeError(f"Invalid exact feature configuration for {configuration}")
+        loaded[grade] = (configuration, features)
+    return loaded
+
+
 def _validate_features(training: pd.DataFrame, upcoming: pd.DataFrame,
                        expected: list[str] | None = None) -> None:
     check_count = expected is None
@@ -152,7 +205,12 @@ def _validate_features(training: pd.DataFrame, upcoming: pd.DataFrame,
         raise RuntimeError(f"学習データのRanker特徴量が全欠損です: {missing_values}")
 
 
-def _finalize(upcoming: pd.DataFrame, metadata: dict, features: list[str]) -> pd.DataFrame:
+def _finalize(
+    upcoming: pd.DataFrame,
+    metadata: dict,
+    features: list[str],
+    selected_model: str = "Production Model B",
+) -> pd.DataFrame:
     upcoming = upcoming.copy()
     upcoming["predicted_win_probability"] = upcoming["ranker_win_probability"]
     upcoming["ai_rank"] = upcoming["prediction_rank"]
@@ -160,6 +218,8 @@ def _finalize(upcoming: pd.DataFrame, metadata: dict, features: list[str]) -> pd
     upcoming["popularity"] = pd.to_numeric(upcoming["Ninki"], errors="coerce").fillna(0).astype(int)
     upcoming["calibration_temperature"] = metadata["temperature"]
     upcoming["feature_count"] = len(features)
+    upcoming["selected_model"] = selected_model
+    upcoming["model_train_start_date"] = metadata.get("model_train_start_date", "")
     upcoming = upcoming.sort_values(["date", "race_id", "ai_rank"])
     LOGGER.info(
         "Ranker: features=%d, train_horses=%d, races=%d, predictions=%d",
@@ -176,6 +236,7 @@ def predict_scenarios(
     days: int = 2,
     scenarios: tuple = (None,),
     baseline_74: bool = False,
+    grade_model_config: Path | None = None,
 ) -> dict:
     """シナリオ -> 予想。scenario は None(レースごとの公表済みの馬場。無効なら良) または 1良 2稍重 3重 4不良。
 
@@ -185,6 +246,8 @@ def predict_scenarios(
     if upcoming.empty:
         LOGGER.warning("指定期間に未確定の対象レースがありません")
         return {scenario: upcoming for scenario in scenarios}
+    if grade_model_config is not None and baseline_74:
+        raise ValueError("Grade-specific models cannot be combined with baseline-74")
     if baseline_74:
         features = list(RANKER_MARGIN_CORRECTION_FEATURES)
         frames = {scenario: (training, upcoming) for scenario in scenarios}
@@ -209,18 +272,62 @@ def predict_scenarios(
             )
             frames[scenario] = (scenario_training, scenario_upcoming)
 
+    grade_model_features = (
+        _load_grade_model_features(grade_model_config)
+        if grade_model_config is not None else None
+    )
     results = {}
     for scenario, (scenario_training, scenario_upcoming) in frames.items():
-        _validate_features(scenario_training, scenario_upcoming, features)
-        predictions, metadata = forecast_ranker(
-            scenario_training,
-            scenario_upcoming,
-            features,
-            prediction_start,
-            CALIBRATION_MONTHS,
-            "production_as_of" if baseline_74 else MODEL_B_MODE,
+        if grade_model_features is None:
+            _validate_features(scenario_training, scenario_upcoming, features)
+            predictions, metadata = forecast_ranker(
+                scenario_training,
+                scenario_upcoming,
+                features,
+                prediction_start,
+                CALIBRATION_MONTHS,
+                "production_as_of" if baseline_74 else MODEL_B_MODE,
+            )
+            results[scenario] = _finalize(predictions, metadata, features)
+            continue
+
+        if "race_class_label" not in scenario_upcoming:
+            raise RuntimeError("Grade-specific routing requires official SQLite race_class_label values")
+        grouped_predictions = []
+        override_grades = set(grade_model_features)
+        default_upcoming = scenario_upcoming[
+            ~scenario_upcoming["race_class_label"].astype(str).isin(override_grades)
+        ]
+        model_groups = []
+        if not default_upcoming.empty:
+            model_groups.append(("Production Model B", features, default_upcoming, None))
+        for grade, (selected_model, grade_features) in grade_model_features.items():
+            grade_upcoming = scenario_upcoming[
+                scenario_upcoming["race_class_label"].astype(str) == grade
+            ]
+            if not grade_upcoming.empty:
+                model_groups.append((selected_model, grade_features, grade_upcoming, selected_model))
+
+        for selected_model, grade_features, grade_upcoming, configured in model_groups:
+            _validate_features(scenario_training, grade_upcoming, grade_features)
+            mode = MODEL_B_MODE + (f"+ablation:{selected_model}" if configured else "")
+            predictions, metadata = forecast_ranker(
+                scenario_training,
+                grade_upcoming,
+                grade_features,
+                prediction_start,
+                CALIBRATION_MONTHS,
+                mode,
+            )
+            metadata["model_train_start_date"] = pd.to_datetime(
+                scenario_training["date"]
+            ).min().date().isoformat()
+            grouped_predictions.append(
+                _finalize(predictions, metadata, grade_features, selected_model)
+            )
+        results[scenario] = pd.concat(grouped_predictions, ignore_index=True).sort_values(
+            ["date", "race_id", "ai_rank"]
         )
-        results[scenario] = _finalize(predictions, metadata, features)
     return results
 
 
@@ -235,7 +342,8 @@ def write_output(predictions: pd.DataFrame, filename: str = "predictions.csv") -
         "KisyuCode", "predicted_win_probability", "ai_rank", "Odds", "人気",
         "expected_value", "bet_decision", "bet_reason_code", "bet_reason",
         "ranker_score", "model_train_end_date", "evaluation_mode",
-        "calibration_temperature", "feature_count",
+        "calibration_temperature", "feature_count", "selected_model",
+        "model_train_start_date", "model_sha256", "race_class_label",
     ]
     with (OUTPUT_DIR / filename).open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=columns)
@@ -270,6 +378,10 @@ def write_output(predictions: pd.DataFrame, filename: str = "predictions.csv") -
                 "evaluation_mode": row["evaluation_mode"],
                 "calibration_temperature": row["calibration_temperature"],
                 "feature_count": int(row["feature_count"]) if "feature_count" in row and pd.notna(row["feature_count"]) else len(RANKER_MARGIN_CORRECTION_FEATURES),
+                "selected_model": str(row.get("selected_model", "Production Model B")),
+                "model_train_start_date": str(row.get("model_train_start_date", "")),
+                "model_sha256": str(row.get("model_sha256", "")),
+                "race_class_label": str(row.get("race_class_label", "")),
             })
     LOGGER.info("予想出力: %s (%d頭、%dレース)", OUTPUT_DIR / filename, len(predictions), predictions["race_id"].nunique())
 
@@ -292,6 +404,14 @@ def main() -> None:
         "--baseline-74", action="store_true",
         help="予備: 従来の74特徴量で予測する(回顧・馬場適性の特徴を使わない。モデルBの特徴量構築が失敗したときの切り分け用。学習・予想は同じく2勝クラス以上)",
     )
+    parser.add_argument(
+        "--grade-model-config", type=Path, default=None,
+        help="任意: GradeCDからG1/G3モデルを切り替える設定。未指定時は現行Production Model Bのまま",
+    )
+    parser.add_argument(
+        "--output-filename", default="predictions.csv",
+        help="出力CSV名。既存の predictions.csv を保護する場合は別名を指定",
+    )
     args = parser.parse_args()
     if args.days < 1:
         raise SystemExit("--days must be at least 1")
@@ -303,13 +423,20 @@ def main() -> None:
         scenarios = (None,)
     else:
         scenarios = (int(args.going_scenario),)
-    results = predict_scenarios(prediction_start, args.days, scenarios, args.baseline_74)
+    results = predict_scenarios(
+        prediction_start, args.days, scenarios, args.baseline_74,
+        args.grade_model_config,
+    )
     for scenario, frame in results.items():
         if frame.empty:
             LOGGER.info("予想対象レース(2勝クラス以上)は0件です（DBの出馬表更新が必要です）")
-            write_output(frame)
+            write_output(frame, args.output_filename)
             continue
-        write_output(frame, f"predictions_going-{scenario}.csv" if args.going_scenario == "all" else "predictions.csv")
+        output_filename = (
+            f"predictions_going-{scenario}.csv"
+            if args.going_scenario == "all" else args.output_filename
+        )
+        write_output(frame, output_filename)
 
 
 if __name__ == "__main__":
