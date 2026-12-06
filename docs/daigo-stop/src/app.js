@@ -1,9 +1,9 @@
 import {
   DIVE_STYLES, TAUNTS, calculateArtScore,
   pickDiveStyle, scoreStop
-} from './engine.js?v=stages-4';
-import { loadBest, saveBest } from './storage.js?v=stages-4';
-import { getStage, STAGE_ALERT_LINES, STAGE_DIALOGUES } from './stages.js?v=stages-4';
+} from './engine.js?v=stages-6';
+import { loadBest, saveBest } from './storage.js?v=stages-6';
+import { getStage, STAGE_ALERT_LINES, STAGE_DIALOGUES } from './stages.js?v=stages-6';
 
 const canvas = document.querySelector('#game-canvas');
 const ctx = canvas.getContext('2d');
@@ -19,6 +19,7 @@ const phaseLabel = document.querySelector('#phase-label');
 const bestLabel = document.querySelector('#best-score');
 const soundToggle = document.querySelector('#sound-toggle');
 const skipButton = document.querySelector('#animation-skip');
+const titleReturnButton = document.querySelector('#title-return-button');
 const stageNumber = document.querySelector('#stage-number');
 const stageName = document.querySelector('#stage-name');
 const stageOptions = document.querySelectorAll('.stage-option');
@@ -106,6 +107,8 @@ function startGame(stageId = state.stageId) {
   ceremonyCard.classList.add('hidden');
   tapHint.classList.add('hidden');
   skipButton.classList.add('hidden');
+  titleReturnButton.classList.remove('hidden');
+  tauntButton.classList.remove('hidden');
   overlay.classList.add('hidden');
   phaseLabel.textContent = 'ロケ中';
   state.lastFrame = performance.now();
@@ -116,6 +119,8 @@ function showResult(score, grade, remaining, isDive = false) {
   state.resultScore = score;
   state.mode = 'result';
   tapHint.classList.add('hidden');
+  titleReturnButton.classList.add('hidden');
+  tauntButton.classList.add('hidden');
   const best = Math.max(state.best, score);
   if (best !== state.best) {
     state.best = best;
@@ -133,10 +138,34 @@ function showResult(score, grade, remaining, isDive = false) {
       <span>${isDive ? '飛び込み' : '残り時間'}<b>${isDive ? '—' : `${Math.max(remaining, 0).toFixed(2)}秒`}</b></span>
       <span>ベスト<b>${state.best.toLocaleString('ja-JP')}点</b></span>
     </div>
-    <button class="primary-button" id="retry-button">もう一度ロケ <span>↻</span></button>`;
+    <div class="result-actions">
+      <button class="primary-button" id="retry-button">もう一度ロケ <span>↻</span></button>
+      <button class="secondary-button" id="result-title-button">タイトルへ</button>
+    </div>`;
   overlay.classList.remove('hidden');
   resultCard.classList.remove('hidden');
   document.querySelector('#retry-button').addEventListener('click', () => startGame());
+  document.querySelector('#result-title-button').addEventListener('click', returnToTitle);
+}
+
+function returnToTitle() {
+  state.mode = 'title';
+  state.elapsed = 0;
+  state.currentLine = null;
+  state.tauntText = '';
+  state.artResult = null;
+  state.pendingResult = null;
+  state.stopRemaining = 0;
+  titleCard.classList.remove('hidden');
+  resultCard.classList.add('hidden');
+  ceremonyCard.classList.add('hidden');
+  overlay.classList.remove('hidden');
+  tapHint.classList.add('hidden');
+  skipButton.classList.add('hidden');
+  titleReturnButton.classList.add('hidden');
+  tauntButton.classList.remove('hidden');
+  phaseLabel.textContent = 'ロケ準備中';
+  state.lastFrame = performance.now();
 }
 
 function stopDaigo() {
@@ -202,13 +231,17 @@ function endDive() {
       <p class="result-kicker">特別審査委員会</p>
       <h2>しかし……</h2>
       <p class="ceremony-subtitle">芸術点の審査を開始します</p>
-      <button class="primary-button hidden" id="ceremony-retry">もう一度ロケ <span>↻</span></button>
+      <div class="ceremony-actions">
+        <button class="primary-button hidden" id="ceremony-retry">もう一度ロケ <span>↻</span></button>
+        <button class="secondary-button" id="ceremony-title">タイトルへ</button>
+      </div>
       ${state.stageAssessment ? `<p class="stage-assessment">${state.stageAssessment}</p>` : ''}
       <div class="award-list"></div>
       <div class="grand-line">0<small>点</small></div>
       <p class="highest-line hidden">止める必要があったのだろうか</p>
       `;
     ceremonyCard.classList.remove('hidden');
+    ceremonyCard.querySelector('#ceremony-title').addEventListener('click', returnToTitle);
     const list = ceremonyCard.querySelector('.award-list');
     const total = ceremonyCard.querySelector('.grand-line');
     const rows = state.artResult.categories;
@@ -1091,6 +1124,8 @@ function tick(now) {
       phaseLabel.textContent = 'まさかの展開';
       tapHint.classList.add('hidden');
       skipButton.classList.remove('hidden');
+      titleReturnButton.classList.remove('hidden');
+      tauntButton.classList.add('hidden');
       state.currentLine = STAGE_ALERT_LINES[state.stageId][Math.max(0, state.alertIndex)];
       playTone(state.diveStyle === 4 ? 880 : 140, 0.55, state.diveStyle === 4 ? 'triangle' : 'sawtooth', 0.035);
     }
@@ -1116,6 +1151,7 @@ stageOptions.forEach((button) => {
 });
 startButton.addEventListener('click', () => startGame());
 skipButton.addEventListener('click', finishDive);
+titleReturnButton.addEventListener('click', returnToTitle);
 tauntButton.addEventListener('click', (event) => {
   event.stopPropagation();
   taunt();
