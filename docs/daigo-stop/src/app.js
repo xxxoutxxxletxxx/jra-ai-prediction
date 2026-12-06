@@ -916,7 +916,7 @@ function drawFineOval(x, y, width, height, palette) {
   }
 }
 
-function drawCharacter(x, ground, kind, time, panic = 0, pose = 'walk', diveProgress = 0, characterScale = 1) {
+function drawCharacter(x, ground, kind, time, panic = 0, pose = 'walk', diveProgress = 0, characterScale = 1, flightDistance = 260) {
   const phase = kind === 'penta' ? 0 : kind === 'tokisuke' ? 1 : 2;
   const step = pose === 'walk' ? Math.sin(time * (8 + panic * 9) + phase) : 0;
   const bob = pose === 'walk' ? Math.round(Math.sin(time * 8 + phase) * 2) : 0;
@@ -931,7 +931,7 @@ function drawCharacter(x, ground, kind, time, panic = 0, pose = 'walk', diveProg
   const rotation = falling ? diveProgress * Math.PI * 2.5
     : wallSliding ? Math.sin(diveProgress * Math.PI * 5) * 0.16
       : pose === 'sad' ? (kind === 'penta' ? 0.1 : -0.07) : 0;
-  const flightX = falling ? diveProgress * 260 : 0;
+  const flightX = falling ? diveProgress * flightDistance : 0;
   const footLift = Math.round(step * 3);
   const p = (dx, dy, width, height, color) => pixel(dx, dy, width, height, color);
 
@@ -1272,6 +1272,7 @@ function drawHarborFinale(w, h, time, progress) {
 
 function drawDikeFinale(w, h, time, progress) {
   const edgeX = getDikeEdgeX(w, 1);
+  const landingX = edgeX + 22;
   const waterline = h * 0.72;
   const dockGround = h * 0.79;
   const grand = state.special || state.divePresses >= 8;
@@ -1284,14 +1285,14 @@ function drawDikeFinale(w, h, time, progress) {
 
   if (progress < 0.28) {
     const fall = progress / 0.28;
-    const x = edgeX - 26 + fall * 48;
+    const x = edgeX - 26;
     const y = h * (0.67 + fall * 0.16 - Math.sin(fall * Math.PI) * 0.07);
-    drawCharacter(x, y, 'penta', time, 0, 'fall', fall, characterScale);
+    drawCharacter(x, y, 'penta', time, 0, 'fall', fall, characterScale, landingX - x);
   }
 
-  if (progress >= 0.24 && progress < 0.46) {
-    const splash = (progress - 0.24) / 0.22;
-    drawSplash(w, h, edgeX + 22, waterline, splash, grand ? 1.35 : 1);
+  if (progress >= 0.18 && progress < 0.46) {
+    const splash = (progress - 0.18) / 0.28;
+    drawSplash(w, h, landingX, waterline, splash, grand ? 1.35 : 1);
   }
 
   if (progress >= 0.42) {
