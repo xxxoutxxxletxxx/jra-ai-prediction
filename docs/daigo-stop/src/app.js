@@ -608,13 +608,15 @@ function drawBackground(w, h, time, progress) {
   }
   ctx.fillStyle = '#598b7e';
   ctx.fillRect(0, horizon - 7, w, 9);
-  ctx.fillStyle = '#e8b982';
+  ctx.fillStyle = '#a6b2ae';
   ctx.fillRect(0, h * 0.72, w, h * 0.28);
-  ctx.fillStyle = '#c9a275';
+  ctx.fillStyle = '#778984';
   ctx.fillRect(0, h * 0.72, w, 8);
-  ctx.fillStyle = '#f6d2a4';
+  ctx.fillStyle = '#cbd3ca';
   for (let x = -32; x < w; x += 32) ctx.fillRect(x - (worldScroll % 32), h * 0.74, 16, 2);
-  const edgeX = w * 1.12 - progress * w * 0.6;
+  ctx.fillStyle = 'rgba(80, 99, 97, .22)';
+  for (let x = 160; x < w; x += 192) ctx.fillRect(x - (worldScroll % 192), h * 0.76, 2, h * 0.24);
+  const edgeX = getDikeEdgeX(w, progress);
   ctx.fillStyle = '#72c7d0';
   ctx.fillRect(edgeX, h * 0.72, w - edgeX, h * 0.28);
   for (let row = 0; row < 6; row++) {
@@ -625,9 +627,9 @@ function drawBackground(w, h, time, progress) {
     }
   }
   if (edgeX < w) {
-    ctx.fillStyle = '#b48459';
+    ctx.fillStyle = '#778984';
     ctx.fillRect(edgeX - 5, h * 0.72, 5, h * 0.28);
-    ctx.fillStyle = '#fff0cc';
+    ctx.fillStyle = '#cbd3ca';
     ctx.fillRect(edgeX - 7, h * 0.72, 11, 5);
     ctx.fillStyle = 'rgba(33, 54, 61, .2)';
     ctx.fillRect(edgeX + 1, h * 0.72, 4, h * 0.28);
@@ -637,6 +639,11 @@ function drawBackground(w, h, time, progress) {
   drawBoat(boatX, horizon - 20);
   for (let i = 0; i < 3; i++) drawGull(((i * 320 + time * (14 + i * 4)) % (w + 60)) - 30, h * (0.18 + i * 0.07), time + i);
   drawDistantIsland(w, horizon, worldScroll * 0.38);
+}
+
+function getDikeEdgeX(w, progress) {
+  const edgeTravel = portraitCanvas ? 0.48 * progress ** 0.36 : 0.6 * progress;
+  return w * (1.12 - edgeTravel);
 }
 
 function drawHarborBackground(w, h, time, progress) {
@@ -652,7 +659,7 @@ function drawHarborBackground(w, h, time, progress) {
   ctx.fill();
   ctx.fillStyle = '#419eaa';
   ctx.fillRect(0, horizon, w, h - horizon);
-  const worldScroll = progress * w * 0.83;
+  const worldScroll = progress * w * (portraitCanvas ? 0.52 : 0.83);
   for (let row = 0; row < 8; row++) {
     const y = horizon + 18 + row * 15;
     ctx.fillStyle = row % 2 ? 'rgba(255,255,255,.46)' : 'rgba(16,91,117,.3)';
@@ -756,7 +763,7 @@ function drawBeachBackground(w, h, time, progress) {
       ctx.fillRect(x + ((time * 30 + row * 22) % 98), y, 38, 2);
     }
   }
-  const shoreX = w * 1.12 - progress * w * 0.64;
+  const shoreX = getBeachShoreX(w, progress);
   const slope = Math.max(0, Math.min(1, (progress - 0.58) / 0.3));
   const shoreY = h * 0.68 + slope * h * 0.2 + Math.sin(time * 1.7) * 2;
   ctx.fillStyle = '#eccb93';
@@ -817,6 +824,10 @@ function drawBeachBackground(w, h, time, progress) {
     const y = h * 0.79 + (i % 2) * 9;
     ctx.fillRect(x, y, 5, 3);
   }
+}
+
+function getBeachShoreX(w, progress) {
+  return w * (portraitCanvas ? 0.72 - progress * 0.24 : 1.12 - progress * 0.64);
 }
 
 function drawLighthouseBackground(w, h, time, progress) {
@@ -899,7 +910,7 @@ function drawLighthouseBackground(w, h, time, progress) {
 function drawLighthouseIntroCast(w, h, time, progress) {
   const towerX = w * (0.67 - progress * 0.15);
   const deckY = h * 0.23 - progress * h * 0.18 + 90;
-  const scale = 0.36 + progress * 0.64;
+  const scale = (0.36 + progress * 0.64) * (portraitCanvas ? 1 + progress * 0.3 : 1);
   ctx.save();
   ctx.translate(towerX, deckY);
   ctx.scale(scale, scale);
@@ -991,17 +1002,18 @@ function drawFineOval(x, y, width, height, palette) {
   }
 }
 
-function drawCharacter(x, ground, kind, time, panic = 0, pose = 'walk', diveProgress = 0) {
+function drawCharacter(x, ground, kind, time, panic = 0, pose = 'walk', diveProgress = 0, characterScale = 1) {
   const phase = kind === 'penta' ? 0 : kind === 'tokisuke' ? 1 : 2;
   const step = pose === 'walk' ? Math.sin(time * (8 + panic * 9) + phase) : 0;
   const bob = pose === 'walk' ? Math.round(Math.sin(time * 8 + phase) * 2) : 0;
   const falling = pose === 'fall';
   const wallSliding = pose === 'wallslide';
   const moodWingLift = pose === 'sad' ? -9 : pose === 'happy' ? 8 : pose === 'proud' ? 5 : 0;
-  const anchorY = ground - 29 + bob + (falling
-    ? -Math.sin(diveProgress * Math.PI) * 38 + diveProgress ** 2 * 65
-    : wallSliding ? Math.sin(diveProgress * Math.PI * 5) * 3
-      : pose === 'sad' ? 3 : 0);
+  const spriteScale = characterScale * (portraitCanvas ? 1.12 : 1);
+  const anchorY = ground - 29 * spriteScale + bob * spriteScale + (falling
+    ? (-Math.sin(diveProgress * Math.PI) * 38 + diveProgress ** 2 * 65) * spriteScale
+    : wallSliding ? Math.sin(diveProgress * Math.PI * 5) * 3 * spriteScale
+      : pose === 'sad' ? 3 * spriteScale : 0);
   const rotation = falling ? diveProgress * Math.PI * 2.5
     : wallSliding ? Math.sin(diveProgress * Math.PI * 5) * 0.16
       : pose === 'sad' ? (kind === 'penta' ? 0.1 : -0.07) : 0;
@@ -1016,7 +1028,7 @@ function drawCharacter(x, ground, kind, time, panic = 0, pose = 'walk', diveProg
   ctx.save();
   ctx.translate(x + flightX, anchorY);
   ctx.rotate(rotation);
-  if (portraitCanvas) ctx.scale(1.12, 1.12);
+  ctx.scale(spriteScale, spriteScale);
 
   if (kind === 'penta') {
     drawFineBlock(-14, 20 + Math.max(0, footLift), 12, 6, ['#e7bf69', '#e9c777', '#c49e50']);
@@ -1154,15 +1166,22 @@ function drawDiveSplash(w, h, edgeX, progress) {
   ctx.restore();
 }
 
-function drawSpeech(x, y, name, text, w, h) {
+function drawSpeech(x, y, name, text, w, h, tailUp = false) {
   if (!text) return;
   ctx.font = 'bold 15px "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif';
-  const maxWidth = Math.min(290, w * 0.39);
+  const transform = ctx.getTransform();
+  const viewLeft = Math.max(0, -transform.e / transform.a);
+  const viewRight = Math.min(w, (ctx.canvas.width - transform.e) / transform.a);
+  const viewWidth = viewRight - viewLeft;
+  const maxWidth = Math.min(290, w * 0.39, viewWidth - 20);
   const measured = Math.min(ctx.measureText(text).width + 25, maxWidth);
-  const boxW = Math.max(115, measured);
+  const boxW = Math.min(maxWidth, Math.max(115, measured));
   const boxH = 43;
-  const left = Math.max(10, Math.min(w - boxW - 10, x - boxW / 2));
-  const top = Math.max(75, y - boxH - 18);
+  const pointerX = Math.max(viewLeft + 7, Math.min(viewRight - 7, x));
+  const left = Math.max(viewLeft + 10, Math.min(viewRight - boxW - 10, pointerX - boxW / 2));
+  const top = tailUp
+    ? Math.min((ctx.canvas.height - transform.f) / transform.d - boxH - 10, y + 18)
+    : Math.max(75, y - boxH - 18);
   ctx.fillStyle = 'rgba(255, 250, 232, .97)';
   ctx.strokeStyle = name === 'ペン太' ? '#34415f' : name === 'ペリー' ? '#536894' : '#d67989';
   ctx.lineWidth = 2;
@@ -1178,9 +1197,9 @@ function drawSpeech(x, y, name, text, w, h) {
   ctx.fillText(text, left + 9, top + 32, boxW - 18);
   ctx.fillStyle = '#fffaf0';
   ctx.beginPath();
-  ctx.moveTo(x - 5, top + boxH - 1);
-  ctx.lineTo(x + 5, top + boxH - 1);
-  ctx.lineTo(x, top + boxH + 7);
+  ctx.moveTo(pointerX - 5, tailUp ? top : top + boxH - 1);
+  ctx.lineTo(pointerX + 5, tailUp ? top : top + boxH - 1);
+  ctx.lineTo(pointerX, tailUp ? top - 8 : top + boxH + 7);
   ctx.fill();
 }
 
@@ -1390,8 +1409,8 @@ function drawBeachFinale(w, h, time, progress) {
   ctx.fillRect(shoreX, waterline - 4, w - shoreX, 7);
 
   if (progress < 0.43) {
-    drawCharacter(w * 0.2, h * 0.77, 'perry', time, 0.5);
-    drawCharacter(w * 0.28, h * 0.77, 'tokisuke', time, 0.6);
+    drawCharacter(portraitCanvas ? w * 0.32 : w * 0.2, h * 0.77, 'perry', time, 0.5);
+    drawCharacter(portraitCanvas ? w * 0.42 : w * 0.28, h * 0.77, 'tokisuke', time, 0.6);
     const submerge = Math.min(1, progress / 0.43);
     const sinkingGround = h * (0.71 + submerge * 0.23);
     drawCharacter(x, sinkingGround, 'penta', time, 0, 'walk');
@@ -1415,16 +1434,16 @@ function drawBeachFinale(w, h, time, progress) {
     drawTurtle(x + side * (55 + Math.floor(i / 2) * 34), turtleY + 13, 0.48);
   }
   if (rescue < 0.84) {
-    drawCharacter(w * 0.2, h * 0.77, 'perry', time, 0.5);
-    drawCharacter(w * 0.28, h * 0.77, 'tokisuke', time, 0.6);
+    drawCharacter(portraitCanvas ? w * 0.32 : w * 0.2, h * 0.77, 'perry', time, 0.5);
+    drawCharacter(portraitCanvas ? w * 0.42 : w * 0.28, h * 0.77, 'tokisuke', time, 0.6);
     drawCharacter(x - 12, turtleY - 14, 'penta', time, 0, rescue > 0.55 ? 'happy' : 'walk');
     if (progress > 0.57) drawCaption(w, h, `カメが救助中${helpers ? `（仲間 ${helpers}匹）` : ''}`);
   } else {
-    const landX = w * 0.41;
+    const landX = portraitCanvas ? w * 0.5 : w * 0.41;
     const ground = h * 0.77;
     drawCharacter(landX, ground, 'penta', time, 0, 'happy');
-    drawCharacter(landX - 58, ground, 'tokisuke', time, 0, 'happy');
-    drawCharacter(landX - 112, ground, 'perry', time, 0, 'happy');
+    drawCharacter(landX - (portraitCanvas ? 105 : 58), ground, 'tokisuke', time, 0, 'happy');
+    drawCharacter(landX - (portraitCanvas ? 210 : 112), ground, 'perry', time, 0, 'happy');
     drawCaption(w, h, 'カメに迷惑かけんな！');
   }
 }
@@ -1521,9 +1540,11 @@ function render(time) {
 
   ctx.save();
   if (cameraZoom > 1) {
-    const focusY = h * (state.stageId === 'lighthouse' ? 0.25 : 0.73);
+    const focusY = h * (state.stageId === 'lighthouse' ? 0.02 : 0.73);
     const focusX = closeGameplayCamera
-      ? (cameraZoom * (w / 2 - 104) - w * 0.1) / (cameraZoom - 1)
+      ? portraitCanvas
+        ? state.stageId === 'beach' ? w * 0.55 : w / 2
+        : (cameraZoom * (w / 2 - 104) - w * 0.1) / (cameraZoom - 1)
       : w / 2;
     ctx.translate(focusX, focusY);
     ctx.scale(cameraZoom, cameraZoom);
@@ -1534,29 +1555,41 @@ function render(time) {
   else if (state.stageId === 'harbor') drawHarborBackground(w, h, elapsed, walkProgress);
   else if (state.stageId === 'beach') drawBeachBackground(w, h, elapsed, walkProgress);
   else drawLighthouseBackground(w, h, elapsed, state.mode === 'title' ? 0 : 1);
-  const pentaX = w * 0.5;
+  const pentaX = portraitCanvas
+    ? w * (state.stageId === 'lighthouse' ? 0.6 : 0.65)
+    : w * 0.5;
   let ground = h * 0.78;
   if (state.stageId === 'harbor') {
     const boarding = Math.max(0, Math.min(1, (walkProgress - 0.25) / 0.2));
     ground = h * (0.75 - boarding * 0.08) + Math.sin(time * 1.8) * boarding * 3;
   } else if (state.stageId === 'beach') {
-    const shoreX = w * 1.12 - walkProgress * w * 0.64;
+    const shoreX = getBeachShoreX(w, walkProgress);
     const slope = Math.max(0, Math.min(1, (walkProgress - 0.58) / 0.3));
     const slopeAtPenta = Math.max(0, Math.min(1, pentaX / Math.max(shoreX, 1)));
     ground = h * 0.68 + slope * h * 0.2 * slopeAtPenta;
   } else if (state.stageId === 'lighthouse') {
-    ground = h * 0.23;
+    ground = h * 0.05 + 90;
   }
   const panic = state.mode === 'playing' ? Math.max(0, 1 - (state.duration - state.walkElapsed) / 5) : 0;
   const diveProgress = state.mode === 'diving'
     ? Math.max(0, Math.min(1, (time * 1000 - state.diveStarted) / stage.finaleDuration))
     : 0;
-  const edgeX = w * 1.12 - walkProgress * w * 0.6;
+  const edgeX = getDikeEdgeX(w, walkProgress);
+  const portraitCharacterScale = portraitCanvas ? state.stageId === 'lighthouse' ? 1.5 : 2 : 1;
+  const characterDrawScale = portraitCharacterScale * (portraitCanvas ? 1.12 : 1);
   let pentaPose = 'walk';
   let tokisukePose = 'walk';
   let characterPentaX = pentaX;
-  let tokisukeX = pentaX - 52;
-  const perryX = pentaX - 104;
+  let tokisukeX = portraitCanvas ? w * 0.5 : pentaX - 52;
+  let perryX = portraitCanvas
+    ? w * (state.stageId === 'lighthouse' ? 0.4 : state.stageId === 'beach' ? 0.4 : 0.35)
+    : pentaX - 104;
+  if (portraitCanvas && state.stageId === 'beach') tokisukeX = w * 0.52;
+  if (portraitCanvas && state.stageId === 'beach') {
+    const shoreX = getBeachShoreX(w, walkProgress);
+    perryX = Math.max(w * 0.37, Math.min(perryX, shoreX - w * 0.16));
+    tokisukeX = Math.max(w * 0.47, Math.min(tokisukeX, shoreX - w * 0.07));
+  }
   if (state.mode === 'stopping') {
     pentaPose = 'brace';
     tokisukePose = 'grab';
@@ -1573,11 +1606,11 @@ function render(time) {
     if (state.mode === 'diving' && diveProgress > 0.06) pentaPose = 'fall';
     if (state.mode === 'diving') drawDiveSplash(w, h, edgeX, diveProgress);
     const reaction = state.mode === 'diving' ? 1 : panic;
-    drawCharacter(perryX, ground, 'perry', characterTime, reaction * 0.8);
-    drawCharacter(tokisukeX, ground, 'tokisuke', characterTime, reaction, tokisukePose);
-    drawCharacter(characterPentaX, ground, 'penta', characterTime, 0, pentaPose, diveProgress);
+    drawCharacter(perryX, ground, 'perry', characterTime, reaction * 0.8, 'walk', 0, portraitCharacterScale);
+    drawCharacter(tokisukeX, ground, 'tokisuke', characterTime, reaction, tokisukePose, 0, portraitCharacterScale);
+    drawCharacter(characterPentaX, ground, 'penta', characterTime, 0, pentaPose, diveProgress, portraitCharacterScale);
     if (state.stageId === 'beach' && state.mode !== 'diving') {
-      const shoreX = w * 1.12 - walkProgress * w * 0.64;
+      const shoreX = getBeachShoreX(w, walkProgress);
       drawBeachWalkWater(w, h, characterPentaX, ground, walkProgress, time, shoreX);
     }
 
@@ -1588,7 +1621,18 @@ function render(time) {
         'トキ助': tokisukeX,
         'ペリー': perryX
       }[activeLine[0]] ?? tokisukeX;
-      drawSpeech(speakerX, ground - 63, activeLine[0], activeLine[1], w, h);
+        const speechY = portraitCanvas && state.stageId === 'lighthouse'
+          ? ground + 15
+          : ground - 63 * characterDrawScale;
+        drawSpeech(
+          speakerX,
+          speechY,
+          activeLine[0],
+          activeLine[1],
+          w,
+          h,
+          portraitCanvas && state.stageId === 'lighthouse'
+        );
     }
   }
 
