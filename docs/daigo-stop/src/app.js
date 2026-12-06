@@ -1,9 +1,9 @@
 import {
   DIVE_STYLES, HOLD_TAUNTS, calculateArtScore,
   pickDiveStyle, scoreStop
-} from './engine.js?v=stage-camera-9';
-import { loadBest, saveBest } from './storage.js?v=stage-camera-9';
-import { getStage, STAGE_ALERT_LINES, STAGE_DIALOGUES } from './stages.js?v=stage-camera-9';
+} from './engine.js?v=audio-10';
+import { loadBest, saveBest } from './storage.js?v=audio-10';
+import { getStage, STAGE_ALERT_LINES, STAGE_DIALOGUES } from './stages.js?v=audio-10';
 
 const canvas = document.querySelector('#game-canvas');
 let ctx = canvas.getContext('2d');
@@ -38,6 +38,8 @@ const state = {
   diveQuickTimeEndsAt: 0, diveLitButton: -1,
   diveStyle: 0, special: false, best: loadBest(), resultScore: 0,
   alertIndex: -1, nextAlertAt: 0, audio: null, soundOn: false,
+  waveBuffer: null, waveSource: null, waveGain: null, waveLfo: null,
+  diveSplashSoundPlayed: false,
   stageId: 'dike', stageQuality: 0, stageAssessment: '', gullCount: 0
 };
 bestLabel.textContent = state.best.toLocaleString('ja-JP');
@@ -62,26 +64,179 @@ function dimensions() {
   return { width: GAME.width, height: height * GAME.width / width };
 }
 
+function getAudioContext() {
+  state.audio ??= new AudioContext();
+  if (state.audio.state === 'suspended') void state.audio.resume();
+  return state.audio;
+}
+
+function disableSound(error, message) {
+  console.warn(message, error);
+  state.soundOn = false;
+  soundToggle.textContent = 'OFF';
+  soundToggle.setAttribute('aria-pressed', 'false');
+  stopWaveAmbience();
+}
+
+function makeNoiseBuffer(audio, seconds) {
+  const buffer = audio.createBuffer(1, Math.ceil(audio.sampleRate * seconds), audio.sampleRate);
+  const samples = buffer.getChannelData(0);
+  for (let index = 0; index < samples.length; index += 1) {
+    samples[index] = Math.random() * 2 - 1;
+  }
+  return buffer;
+}
+
+function startWaveAmbience() {
+  if (!state.soundOn || state.waveSource) return;
+  try {
+    const audio = getAudioContext();
+    state.waveBuffer ??= makeNoiseBuffer(audio, 1.8);
+    const source = audio.createBufferSource();
+    const highpass = audio.createBiquadFilter();
+    const lowpass = audio.createBiquadFilter();
+    const gain = audio.createGain();
+    const lfo = audio.createOscillator();
+    const lfoDepth = audio.createGain();
+    source.buffer = state.waveBuffer;
+    source.loop = true;
+    highpass.type = 'highpass';
+    highpass.frequency.value = 90;
+    lowpass.type = 'lowpass';
+    lowpass.frequency.value = 950;
+    gain.gain.setValueAtTime(0, audio.currentTime);
+    gain.gain.setTargetAtTime(0.012, audio.currentTime, 0.45);
+    lfo.frequency.value = 0.11;
+    lfoDepth.gain.value = 0.005;
+    source.connect(highpass).connect(lowpass).connect(gain).connect(audio.destination);
+    lfo.connect(lfoDepth).connect(gain.gain);
+    source.start();
+    lfo.start();
+    state.waveSource = source;
+    state.waveGain = gain;
+    state.waveLfo = lfo;
+  } catch (error) {
+    disableSound(error, '波の音を再生できませんでした。');
+  }
+}
+
+function stopWaveAmbience() {
+  if (!state.waveSource) return;
+  const audio = state.audio;
+  const source = state.waveSource;
+  const gain = state.waveGain;
+  const lfo = state.waveLfo;
+  state.waveSource = null;
+  state.waveGain = null;
+  state.waveLfo = null;
+  if (!audio) return;
+  const now = audio.currentTime;
+  gain.gain.cancelScheduledValues(now);
+  gain.gain.setTargetAtTime(0, now, 0.08);
+  lfo.stop(now + 0.3);
+  source.stop(now + 0.35);
+}
+
 function playTone(frequency, duration = 0.13, type = 'square', volume = 0.035) {
   if (!state.soundOn) return;
   try {
-    state.audio ??= new AudioContext();
-    if (state.audio.state === 'suspended') void state.audio.resume();
-    const oscillator = state.audio.createOscillator();
-    const gain = state.audio.createGain();
+    const audio = getAudioContext();
+    const oscillator = audio.createOscillator();
+    const gain = audio.createGain();
     oscillator.type = type;
-    oscillator.frequency.setValueAtTime(frequency, state.audio.currentTime);
-    gain.gain.setValueAtTime(volume, state.audio.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, state.audio.currentTime + duration);
-    oscillator.connect(gain).connect(state.audio.destination);
+    oscillator.frequency.setValueAtTime(frequency, audio.currentTime);
+    gain.gain.setValueAtTime(volume, audio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + duration);
+    oscillator.connect(gain).connect(audio.destination);
     oscillator.start();
-    oscillator.stop(state.audio.currentTime + duration);
+    oscillator.stop(audio.currentTime + duration);
   } catch (error) {
-    console.warn('効果音を再生できませんでした。', error);
-    state.soundOn = false;
-    soundToggle.textContent = 'OFF';
-    soundToggle.setAttribute('aria-pressed', 'false');
+    disableSound(error, '効果音を再生できませんでした。');
   }
+}
+
+function playMumble(text, speaker) {
+  if (!state.soundOn || !text) return;
+  try {
+    const audio = getAudioContext();
+    const length = [...String(text).replace(/[\s、。！？!?…,.]/g, '')].length;
+    const noteCount = Math.min(14, Math.max(3, Math.ceil(length * 0.62)));
+    const spacing = Math.min(0.085, 0.72 / noteCount);
+    const noteDuration = Math.min(0.08, spacing * 1.15);
+    const basePitch = speaker === 'ペン太' ? 350 : speaker === 'トキ助' ? 445 : 535;
+    const startAt = audio.currentTime;
+    for (let index = 0; index < noteCount; index += 1) {
+      const start = startAt + index * spacing;
+      const pitch = basePitch * (0.78 + Math.random() * 0.52);
+      const oscillator = audio.createOscillator();
+      const filter = audio.createBiquadFilter();
+      const gain = audio.createGain();
+      oscillator.type = index % 4 === 0 ? 'triangle' : 'sine';
+      oscillator.frequency.setValueAtTime(pitch, start);
+      oscillator.frequency.linearRampToValueAtTime(pitch * (0.88 + Math.random() * 0.3), start + noteDuration * 0.55);
+      filter.type = 'lowpass';
+      filter.frequency.value = 1250;
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(0.009, start + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + noteDuration);
+      oscillator.connect(filter).connect(gain).connect(audio.destination);
+      oscillator.start(start);
+      oscillator.stop(start + noteDuration);
+    }
+  } catch (error) {
+    disableSound(error, '会話音を再生できませんでした。');
+  }
+}
+
+function playNoiseBurst(duration, volume, cutoffStart, cutoffEnd) {
+  if (!state.soundOn) return;
+  try {
+    const audio = getAudioContext();
+    const source = audio.createBufferSource();
+    const filter = audio.createBiquadFilter();
+    const gain = audio.createGain();
+    source.buffer = makeNoiseBuffer(audio, duration);
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(cutoffStart, audio.currentTime);
+    filter.frequency.exponentialRampToValueAtTime(cutoffEnd, audio.currentTime + duration);
+    gain.gain.setValueAtTime(0.0001, audio.currentTime);
+    gain.gain.linearRampToValueAtTime(volume, audio.currentTime + Math.min(0.04, duration * 0.2));
+    gain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + duration);
+    source.connect(filter).connect(gain).connect(audio.destination);
+    source.start();
+    source.stop(audio.currentTime + duration);
+  } catch (error) {
+    disableSound(error, '環境音を再生できませんでした。');
+  }
+}
+
+function playFallSound(stageId) {
+  if (!state.soundOn) return;
+  try {
+    const audio = getAudioContext();
+    const duration = stageId === 'lighthouse' ? 1.2 : stageId === 'beach' ? 0.85 : 0.58;
+    const oscillator = audio.createOscillator();
+    const gain = audio.createGain();
+    const start = audio.currentTime;
+    oscillator.type = stageId === 'beach' ? 'sine' : 'triangle';
+    oscillator.frequency.setValueAtTime(stageId === 'lighthouse' ? 620 : 500, start);
+    oscillator.frequency.exponentialRampToValueAtTime(115, start + duration);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(stageId === 'beach' ? 0.014 : 0.026, start + 0.05);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    oscillator.connect(gain).connect(audio.destination);
+    oscillator.start(start);
+    oscillator.stop(start + duration);
+    playNoiseBurst(duration, stageId === 'beach' ? 0.007 : 0.014, 420, 1900);
+  } catch (error) {
+    disableSound(error, '落下音を再生できませんでした。');
+  }
+}
+
+function playSplashSound() {
+  if (!state.soundOn) return;
+  playNoiseBurst(0.42, 0.065, 1700, 420);
+  playTone(145, 0.24, 'sine', 0.04);
 }
 
 function startGame(stageId = state.stageId) {
@@ -252,7 +407,7 @@ function speakTaunt() {
   state.tauntLine = HOLD_TAUNTS[Math.floor(Math.random() * HOLD_TAUNTS.length)];
   state.taunts = Math.min(state.taunts + 1, 100);
   state.nextTauntLineAt = state.elapsed + 1.05;
-  playTone(state.tauntLine[0] === 'ペリー' ? 740 : 520, 0.08);
+  playMumble(state.tauntLine[1], state.tauntLine[0]);
 }
 
 function startTaunting() {
@@ -410,6 +565,10 @@ function endDive() {
 function finishDive() {
   if (state.mode !== 'diving') return;
   finishDiveQuickTime();
+  if (!state.diveSplashSoundPlayed) {
+    state.diveSplashSoundPlayed = true;
+    playSplashSound();
+  }
   state.mode = 'scoring-art';
   endDive();
 }
@@ -1463,7 +1622,7 @@ function tick(now) {
       state.conversationIndex += 1;
       state.currentLine = state.conversation[state.conversationIndex % state.conversation.length];
       state.nextLineAt += 1.58 + Math.random() * 0.36;
-      if (state.currentLine[0] === 'トキ助') playTone(380, 0.045);
+      playMumble(state.currentLine[1], state.currentLine[0]);
     }
     if (remaining <= 5 && remaining > 0 && !state.warningPlayed) {
       state.warningPlayed = true;
@@ -1471,13 +1630,14 @@ function tick(now) {
       state.currentLine = alertLines[state.alertIndex];
       state.nextAlertAt = state.elapsed + 0.8;
       phaseLabel.textContent = '異変に気付いた';
+      playMumble(state.currentLine[1], state.currentLine[0]);
       playTone(600, 0.08);
     } else if (state.warningPlayed && state.alertIndex < alertLines.length - 1
       && state.elapsed >= state.nextAlertAt && remaining > 0.7) {
       state.alertIndex += 1;
       state.currentLine = alertLines[state.alertIndex];
       state.nextAlertAt += 0.8;
-      if (state.currentLine[0] === 'トキ助') playTone(430, 0.06);
+      playMumble(state.currentLine[1], state.currentLine[0]);
     }
     if (remaining <= 5 && remaining > 0) {
       tapHint.classList.remove('hidden');
@@ -1486,6 +1646,7 @@ function tick(now) {
       stopTaunting();
       state.mode = 'diving';
       state.diveStarted = now;
+      state.diveSplashSoundPlayed = false;
       state.special = state.taunts >= 2 || state.conversationIndex >= 4;
       prepareStageAssessment();
       phaseLabel.textContent = 'まさかの展開';
@@ -1495,11 +1656,21 @@ function tick(now) {
       tauntButton.classList.add('hidden');
       state.currentLine = STAGE_ALERT_LINES[state.stageId][Math.max(0, state.alertIndex)];
       startDiveQuickTime(now);
+      playMumble(state.currentLine[1], state.currentLine[0]);
+      playFallSound(state.stageId);
       playTone(state.diveStyle === 4 ? 880 : 140, 0.55, state.diveStyle === 4 ? 'triangle' : 'sawtooth', 0.035);
     }
   } else if (state.mode === 'diving' && state.diveQuickTimeActive) {
     if (now >= state.diveQuickTimeEndsAt) finishDiveQuickTime();
     else updateDiveQuickTime(now);
+  }
+  if (state.mode === 'diving' && !state.diveSplashSoundPlayed) {
+    const progress = (now - state.diveStarted) / (getStage(state.stageId).finaleDuration * 1000);
+    const splashAt = { dike: 0.58, harbor: 0.3, beach: 0.34, lighthouse: 0.78 }[state.stageId];
+    if (progress >= splashAt) {
+      state.diveSplashSoundPlayed = true;
+      playSplashSound();
+    }
   }
   if (state.mode === 'stopping' && now >= state.stopEnd) {
     showResult(state.pendingResult.score, state.pendingResult.grade, state.stopRemaining);
@@ -1561,7 +1732,12 @@ soundToggle.addEventListener('click', () => {
   state.soundOn = !state.soundOn;
   soundToggle.textContent = state.soundOn ? 'ON' : 'OFF';
   soundToggle.setAttribute('aria-pressed', String(state.soundOn));
-  if (state.soundOn) playTone(660, 0.08);
+  if (state.soundOn) {
+    startWaveAmbience();
+    playTone(660, 0.08);
+  } else {
+    stopWaveAmbience();
+  }
 });
 window.addEventListener('resize', dimensions);
 
