@@ -916,6 +916,10 @@ function drawFineOval(x, y, width, height, palette) {
   }
 }
 
+function getDiveOffset(diveProgress, spriteScale) {
+  return (-Math.sin(diveProgress * Math.PI) * 38 + diveProgress ** 2 * 65) * spriteScale;
+}
+
 function drawCharacter(x, ground, kind, time, panic = 0, pose = 'walk', diveProgress = 0, characterScale = 1, flightDistance = 260) {
   const phase = kind === 'penta' ? 0 : kind === 'tokisuke' ? 1 : 2;
   const step = pose === 'walk' ? Math.sin(time * (8 + panic * 9) + phase) : 0;
@@ -925,7 +929,7 @@ function drawCharacter(x, ground, kind, time, panic = 0, pose = 'walk', diveProg
   const moodWingLift = pose === 'sad' ? -9 : pose === 'happy' ? 8 : pose === 'proud' ? 5 : 0;
   const spriteScale = characterScale * (portraitCanvas ? 1.12 : 1);
   const anchorY = ground - 29 * spriteScale + bob * spriteScale + (falling
-    ? (-Math.sin(diveProgress * Math.PI) * 38 + diveProgress ** 2 * 65) * spriteScale
+    ? getDiveOffset(diveProgress, spriteScale)
     : wallSliding ? Math.sin(diveProgress * Math.PI * 5) * 3 * spriteScale
       : pose === 'sad' ? 3 * spriteScale : 0);
   const rotation = falling ? diveProgress * Math.PI * 2.5
@@ -1220,6 +1224,12 @@ function drawSpinningPenta(x, y, time, progress, revolutions = 1) {
 function drawHarborFinale(w, h, time, progress) {
   const quality = state.stageQuality;
   const grand = state.divePresses >= 8;
+  const pentaX = w * 0.51;
+  const fallDistance = 260;
+  const spriteScale = portraitCanvas ? 1.12 : 1;
+  const landingX = pentaX + fallDistance;
+  const landingGround = h * 0.73;
+  const landingY = landingGround - 29 * spriteScale + getDiveOffset(1, spriteScale);
   if (progress >= 0.24) {
     const swimProgress = Math.min(1, (progress - 0.24) / 0.76);
     const sea = ctx.createLinearGradient(0, 0, 0, h);
@@ -1312,7 +1322,6 @@ function drawHarborFinale(w, h, time, progress) {
   }
 
   const dolphinCount = 2 + quality + (grand ? 3 : 0);
-  const pentaX = w * 0.51;
   const surface = h * 0.67;
   drawCharacter(w * 0.22, h * 0.76, 'perry', time, 0.8);
   drawCharacter(w * 0.29, h * 0.76, 'tokisuke', time, 1);
@@ -1330,8 +1339,8 @@ function drawHarborFinale(w, h, time, progress) {
 
   if (progress < 0.24) {
     const leap = progress / 0.24;
-    drawCharacter(pentaX, h * 0.73 - Math.sin(leap * Math.PI) * 45, 'penta', time, 0, leap > 0.25 ? 'fall' : 'walk', leap);
-    drawSplash(w, h, pentaX, surface + 4, leap, 0.8);
+    drawCharacter(pentaX, landingGround - Math.sin(leap * Math.PI) * 45, 'penta', time, 0, leap > 0.25 ? 'fall' : 'walk', leap, 1, fallDistance);
+    drawSplash(w, h, landingX, landingY, leap, 0.8);
   } else {
     const race = Math.min(1, (progress - 0.24) / 0.62);
     const dolphinY = surface + 18 + Math.sin(time * 4) * 4;
@@ -1364,10 +1373,12 @@ function drawHarborFinale(w, h, time, progress) {
 function drawDikeFinale(w, h, time, progress) {
   const edgeX = getDikeEdgeX(w, 1);
   const landingX = edgeX + 22;
-  const waterline = h * 0.72;
   const dockGround = h * 0.79;
   const grand = state.special || state.divePresses >= 8;
   const characterScale = portraitCanvas ? 2.24 : 1;
+  const spriteScale = characterScale * (portraitCanvas ? 1.12 : 1);
+  const landingGround = h * (0.67 + 0.16);
+  const landingY = landingGround - 29 * spriteScale + getDiveOffset(1, spriteScale);
   const tokisukeX = edgeX - (portraitCanvas ? 100 : 72);
   const perryX = tokisukeX - (portraitCanvas ? 100 : 73);
   drawBackground(w, h, time, 1);
@@ -1383,7 +1394,7 @@ function drawDikeFinale(w, h, time, progress) {
 
   if (progress >= 0.18 && progress < 0.46) {
     const splash = (progress - 0.18) / 0.28;
-    drawSplash(w, h, landingX, waterline, splash, grand ? 1.35 : 1);
+    drawSplash(w, h, landingX, landingY, splash, grand ? 1.35 : 1);
   }
 
   if (progress >= 0.42) {
