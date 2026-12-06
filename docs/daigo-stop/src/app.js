@@ -948,7 +948,7 @@ function pixel(x, y, width, height, color) {
   ctx.fillRect(Math.round(x), Math.round(y), width, height);
 }
 
-const SPRITE_PIXEL_SIZE = 5;
+const SPRITE_PIXEL_SIZE = 1.25;
 
 function finePixel(x, y, width, height, color) {
   const snap = (value) => Math.round(value * 4) / 4;
@@ -964,6 +964,7 @@ function drawFineBlock(x, y, width, height, palette) {
   for (let row = 0; row < rows; row++) {
     for (let column = 0; column < columns; column++) {
       const color = row === rows - 1 || column === 0 ? palette[2]
+        : row === 0 || column === columns - 1 ? palette[1]
           : palette[0];
       finePixel(x + column * cellWidth, y + row * cellHeight, cellWidth, cellHeight, color);
     }
@@ -983,7 +984,8 @@ function drawFineOval(x, y, width, height, palette) {
       if (radius > 1.08) continue;
       const color = radius > 0.84 ? palette[2]
         : dy > 0.55 ? palette[3]
-          : palette[0];
+          : dy < -0.5 && dx < -0.25 ? palette[1]
+            : palette[0];
       finePixel(x + column * cellWidth, y + row * cellHeight, cellWidth, cellHeight, color);
     }
   }
@@ -1091,6 +1093,10 @@ function drawCharacter(x, ground, kind, time, panic = 0, pose = 'walk', diveProg
     finePixel(-3, 12, 2.5, 1.5, '#91a4cc');
     finePixel(4, 11, 2.5, 1.5, '#91a4cc');
   }
+
+  const featherColor = kind === 'penta' ? '#8996a9' : '#ded9d1';
+  finePixel(-22.5, -1, 2.5, 1.25, featherColor);
+  finePixel(20, 1, 2.5, 1.25, featherColor);
 
   if (pose === 'sad') {
     finePixel(-12, -10, 4, 9, '#77cde4');
@@ -1496,7 +1502,10 @@ function prepareStageAssessment() {
 function render(time) {
   const { width: w, height: h } = dimensions();
   const stage = getStage(state.stageId);
-  cameraZoom = state.mode === 'title' || state.mode === 'intro' ? 1 : 1.4;
+  const closeGameplayCamera = state.mode === 'playing' || state.mode === 'stopping';
+  cameraZoom = state.mode === 'title' || state.mode === 'intro'
+    ? 1
+    : closeGameplayCamera ? 2.3 : 1.4;
   const elapsed = state.mode === 'playing' || state.mode === 'stopping'
     ? state.elapsed
     : state.mode === 'title' ? 0 : state.elapsed;
@@ -1513,9 +1522,12 @@ function render(time) {
   ctx.save();
   if (cameraZoom > 1) {
     const focusY = h * (state.stageId === 'lighthouse' ? 0.25 : 0.73);
-    ctx.translate(w / 2, focusY);
+    const focusX = closeGameplayCamera
+      ? (cameraZoom * (w / 2 - 104) - w * 0.1) / (cameraZoom - 1)
+      : w / 2;
+    ctx.translate(focusX, focusY);
     ctx.scale(cameraZoom, cameraZoom);
-    ctx.translate(-w / 2, -focusY);
+    ctx.translate(-focusX, -focusY);
   }
 
   if (state.stageId === 'dike') drawBackground(w, h, elapsed, walkProgress);

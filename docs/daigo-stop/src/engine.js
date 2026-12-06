@@ -46,31 +46,31 @@ export function scoreStop(secondsRemaining, tauntSeconds = 0) {
 
 export function calculateArtScore({ conversationProgress = 0, tauntCount = 0, tauntSeconds = 0, retortSync = false, diveStyle = 0, special = false, stageQuality = null, divePresses = 0 } = {}) {
   const clamp = (value, max) => Math.max(0, Math.min(max, Math.round(value)));
-  const natural = 1800 + clamp(conversationProgress * 5, 50);
-  const retort = 1800 + (retortSync ? 50 : 0);
-  const tauntProgress = Math.max(0, Math.min(10, tauntSeconds));
-  const taunt = Math.min(4000, clamp(tauntCount * 25, 100) + Math.round(20 * (2 ** tauntProgress - 1)));
+  const natural = 100 + clamp(conversationProgress * 10, 150);
+  const retort = 100 + (retortSync ? 200 : 0);
+  const tauntProgress = Math.max(0, Math.min(5, tauntSeconds));
+  const taunt = Math.min(9200, clamp(tauntCount * 1100, 9200) + Math.round(250 * (2 ** tauntProgress - 1)));
   const diveQuality = stageQuality === null ? diveStyle % 4 : clamp(stageQuality, 3);
-  const dive = 1800 + diveQuality * 10;
-  const surprise = 1000 + (special ? 20 : 0);
-  const specialBonus = 3700 + (special ? 50 : 0);
+  const dive = 150 + diveQuality * 50;
+  const surprise = 100 + (special ? 150 : 0);
+  const specialBonus = special ? 500 : 0;
   const baseTotal = natural + retort + taunt + dive + surprise + specialBonus;
   const presses = Math.max(0, Math.min(10, Math.floor(divePresses)));
   const buttonBonus = Math.min(
-    Math.round(9600 * ((2 ** presses - 1) / (2 ** 10 - 1))),
+    Math.round(9200 * ((2 ** presses - 1) / (2 ** 10 - 1))),
     Math.max(0, 20000 - baseTotal)
   );
   const categories = [
-    { label: '自然な会話からの落差', score: natural, max: 3000 },
-    { label: 'トキ助のツッコミとの同期', score: retort, max: 3000 },
-    { label: '煽り演出', score: taunt, max: 4000 },
-    { label: '飛び込みアニメーション', score: dive, max: 3000 },
-    { label: '不意打ち演出', score: surprise, max: 2000 },
-    { label: '特殊演出ボーナス', score: specialBonus, max: 5000 },
-    { label: '光るボタンの芸術点', score: buttonBonus, max: 9600 }
+    { label: '自然な会話からの落差', score: natural, max: 250 },
+    { label: 'トキ助のツッコミとの同期', score: retort, max: 300 },
+    { label: '煽り演出', score: taunt, max: 9200 },
+    { label: '飛び込みアニメーション', score: dive, max: 300 },
+    { label: '不意打ち演出', score: surprise, max: 250 },
+    { label: '特殊演出ボーナス', score: specialBonus, max: 500 },
+    { label: '光るボタンの芸術点', score: buttonBonus, max: 9200 }
   ];
   const total = categories.reduce((sum, item) => sum + item.score, 0);
-  return { total, categories, highest: total >= 10400 };
+  return { total, categories, highest: total >= 18000 };
 }
 
 export function pickConversation(random = Math.random) {
