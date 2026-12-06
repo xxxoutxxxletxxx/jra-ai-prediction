@@ -1,3 +1,5 @@
+const SCORE_MULTIPLIER = 10;
+
 export const CONVERSATIONS = [
   [['トキ助', '最近、炊飯器買うたんよ'], ['ペン太', '何合炊き？'], ['トキ助', '五合や'], ['ペン太', '五合も炊くことある？'], ['トキ助', '家族がおるからな'], ['ペン太', 'ワシ、一合でも余るんよ'], ['ペリー', '米粒ならくちばしに隠せるで']],
   [['トキ助', 'この前、長い傘買うたんよ'], ['ペン太', '傘って長いやろ'], ['トキ助', '折りたたみじゃないって意味や'], ['ペン太', '折りたたんだら短なるん？'], ['トキ助', '傘の話を難しくするな'], ['ペリー', 'ワシのくちばし、ちょっと傘っぽいやろ']],
@@ -34,7 +36,7 @@ export function scoreStop(secondsRemaining, tauntSeconds = 0) {
   const timingScore = Math.round(100 * (1000 ** timingProgress));
   const tauntProgress = Math.max(0, Math.min(10, tauntSeconds));
   const tauntBonus = Math.round(10 * (2 ** tauntProgress - 1));
-  const score = Math.min(100000, timingScore + tauntBonus);
+  const score = Math.min(100000 * SCORE_MULTIPLIER, (timingScore + tauntBonus) * SCORE_MULTIPLIER);
   const grade = secondsRemaining <= 0.05 ? '神ストップ'
     : secondsRemaining < 0.2 ? 'ギリギリやないか！'
       : secondsRemaining < 0.5 ? 'ええタイミング'
@@ -61,16 +63,16 @@ export function calculateArtScore({ conversationProgress = 0, tauntCount = 0, ta
     Math.max(0, 20000 - baseTotal)
   );
   const categories = [
-    { label: '自然な会話からの落差', score: natural, max: 250 },
-    { label: 'トキ助のツッコミとの同期', score: retort, max: 300 },
-    { label: '煽り演出', score: taunt, max: 9200 },
-    { label: '飛び込みアニメーション', score: dive, max: 300 },
-    { label: '不意打ち演出', score: surprise, max: 250 },
-    { label: '特殊演出ボーナス', score: specialBonus, max: 500 },
-    { label: '光るボタンの芸術点', score: buttonBonus, max: 9200 }
+    { label: '自然な会話からの落差', score: natural * SCORE_MULTIPLIER, max: 250 * SCORE_MULTIPLIER },
+    { label: 'トキ助のツッコミとの同期', score: retort * SCORE_MULTIPLIER, max: 300 * SCORE_MULTIPLIER },
+    { label: '煽り演出', score: taunt * SCORE_MULTIPLIER, max: 9200 * SCORE_MULTIPLIER },
+    { label: '飛び込みアニメーション', score: dive * SCORE_MULTIPLIER, max: 300 * SCORE_MULTIPLIER },
+    { label: '不意打ち演出', score: surprise * SCORE_MULTIPLIER, max: 250 * SCORE_MULTIPLIER },
+    { label: '特殊演出ボーナス', score: specialBonus * SCORE_MULTIPLIER, max: 500 * SCORE_MULTIPLIER },
+    { label: '光るボタンの芸術点', score: buttonBonus * SCORE_MULTIPLIER, max: 9200 * SCORE_MULTIPLIER }
   ];
   const total = categories.reduce((sum, item) => sum + item.score, 0);
-  return { total, categories, highest: total >= 18000 };
+  return { total, categories, highest: total >= 18000 * SCORE_MULTIPLIER };
 }
 
 export function pickConversation(random = Math.random) {

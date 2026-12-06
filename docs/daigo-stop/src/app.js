@@ -1,8 +1,8 @@
 import {
   DIVE_STYLES, HOLD_TAUNTS, calculateArtScore,
   pickDiveStyle, scoreStop
-} from './engine.js?v=stop-score-14';
-import { loadBest, saveBest } from './storage.js?v=audio-10';
+} from './engine.js?v=score-scale-15';
+import { loadBest, saveBest } from './storage.js?v=score-scale-15';
 import { getStage, STAGE_ALERT_LINES, STAGE_DIALOGUES } from './stages.js?v=audio-10';
 
 const canvas = document.querySelector('#game-canvas');
@@ -294,8 +294,8 @@ function startGame(stageId = state.stageId) {
 }
 
 function resultMood(score, isDive) {
-  if (isDive) return score >= 18000 ? 'proud' : score >= 12000 ? 'happy' : 'sad';
-  return score >= 7000 ? 'proud' : score >= 2000 ? 'happy' : 'sad';
+  if (isDive) return score >= 180000 ? 'proud' : score >= 120000 ? 'happy' : 'sad';
+  return score >= 70000 ? 'proud' : score >= 20000 ? 'happy' : 'sad';
 }
 
 function updateResultCast(card, score, isDive) {
