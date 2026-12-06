@@ -33,12 +33,13 @@ export function scoreStop(secondsRemaining) {
   return { score: 100, grade: '早すぎるわ！', success: true };
 }
 
-export function calculateArtScore({ conversationProgress = 0, tauntCount = 0, retortSync = false, diveStyle = 0, special = false } = {}) {
+export function calculateArtScore({ conversationProgress = 0, tauntCount = 0, retortSync = false, diveStyle = 0, special = false, stageQuality = null } = {}) {
   const clamp = (value, max) => Math.max(0, Math.min(max, Math.round(value)));
   const natural = 1800 + clamp(conversationProgress * 5, 50);
   const retort = 1800 + (retortSync ? 50 : 0);
   const taunt = clamp(tauntCount * 25, 100);
-  const dive = 1800 + (diveStyle % 4) * 10;
+  const diveQuality = stageQuality === null ? diveStyle % 4 : clamp(stageQuality, 3);
+  const dive = 1800 + diveQuality * 10;
   const surprise = 1000 + (special ? 20 : 0);
   const specialBonus = 3700 + (special ? 50 : 0);
   const categories = [

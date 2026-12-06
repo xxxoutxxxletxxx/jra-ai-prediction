@@ -1,8 +1,9 @@
 import {
   DIVE_STYLES, TAUNTS, calculateArtScore,
-  pickConversation, pickDiveStyle, scoreStop
+  pickDiveStyle, scoreStop
 } from './engine.js';
 import { loadBest, saveBest } from './storage.js';
+import { getStage, STAGE_ALERT_LINES, STAGE_DIALOGUES } from './stages.js';
 
 const canvas = document.querySelector('#game-canvas');
 const ctx = canvas.getContext('2d');
@@ -17,23 +18,28 @@ const tapHint = document.querySelector('#tap-hint');
 const phaseLabel = document.querySelector('#phase-label');
 const bestLabel = document.querySelector('#best-score');
 const soundToggle = document.querySelector('#sound-toggle');
+const skipButton = document.querySelector('#animation-skip');
+const stageNumber = document.querySelector('#stage-number');
+const stageName = document.querySelector('#stage-name');
+const stageOptions = document.querySelectorAll('.stage-option');
 
 const GAME = Object.freeze({ width: 960, speed: 142, safeTime: 19, minTime: 17 });
-const ALERT_LINES = [
-  ['トキ助', '……どこ行くん？'],
-  ['ペン太', 'いや、別に'],
-  ['トキ助', 'もう海やで？'],
-  ['ペン太', '知っとるよ'],
-  ['トキ助', '知っとるんかい！']
-];
 const state = {
   mode: 'title', lastFrame: 0, elapsed: 0, duration: 19, conversation: [],
   conversationIndex: -1, nextLineAt: 0, currentLine: null, taunts: 0,
   lastTauntBeat: -1, tauntText: '', tauntUntil: 0, stopRemaining: 0,
   diveStyle: 0, special: false, best: loadBest(), resultScore: 0,
-  alertIndex: -1, nextAlertAt: 0, audio: null, soundOn: false
+  alertIndex: -1, nextAlertAt: 0, audio: null, soundOn: false,
+  stageId: 'dike', stageQuality: 0, stageAssessment: '', gullCount: 0
 };
 bestLabel.textContent = state.best.toLocaleString('ja-JP');
+
+function updateStageHeader() {
+  const stage = getStage(state.stageId);
+  stageNumber.textContent = `STAGE ${stage.number}`;
+  stageName.textContent = stage.name;
+  canvas.setAttribute('aria-label', `${stage.name}ステージ。画面を押すとペン太を止めます。`);
+}
 
 function dimensions() {
   const rect = canvas.getBoundingClientRect();
@@ -70,11 +76,14 @@ function playTone(frequency, duration = 0.13, type = 'square', volume = 0.035) {
   }
 }
 
-function startGame() {
+function startGame(stageId = state.stageId) {
+  state.stageId = getStage(stageId).id;
+  updateStageHeader();
   state.mode = 'playing';
   state.elapsed = 0;
   state.duration = GAME.minTime + Math.random() * (GAME.safeTime - GAME.minTime);
-  state.conversation = pickConversation();
+  const conversations = STAGE_DIALOGUES[state.stageId];
+  state.conversation = conversations[Math.floor(Math.random() * conversations.length)];
   state.conversationIndex = -1;
   state.nextLineAt = 0.35;
   state.currentLine = null;
@@ -85,6 +94,10 @@ function startGame() {
   state.stopRemaining = 0;
   state.diveStyle = pickDiveStyle();
   state.special = false;
+  state.stageQuality = 0;
+  state.stageAssessment = '';
+  state.gullCount = 0;
+  state.artResult = null;
   state.warningPlayed = false;
   state.alertIndex = -1;
   state.nextAlertAt = 0;
@@ -92,6 +105,7 @@ function startGame() {
   resultCard.classList.add('hidden');
   ceremonyCard.classList.add('hidden');
   tapHint.classList.add('hidden');
+  skipButton.classList.add('hidden');
   overlay.classList.add('hidden');
   phaseLabel.textContent = 'ロケ中';
   state.lastFrame = performance.now();
@@ -114,6 +128,7 @@ function showResult(score, grade, remaining, isDive = false) {
     <h2>${isDive ? '失敗……？' : grade}</h2>
     <div class="result-score">${score.toLocaleString('ja-JP')}<small>点</small></div>
     <p class="result-note">${isDive ? 'ペン太、画面の向こうへ。' : grade}</p>
+    ${state.stageAssessment ? `<p class="stage-assessment">${state.stageAssessment}</p>` : ''}
     <div class="result-meta">
       <span>${isDive ? '飛び込み' : '残り時間'}<b>${isDive ? '—' : `${Math.max(remaining, 0).toFixed(2)}秒`}</b></span>
       <span>ベスト<b>${state.best.toLocaleString('ja-JP')}点</b></span>
@@ -121,7 +136,7 @@ function showResult(score, grade, remaining, isDive = false) {
     <button class="primary-button" id="retry-button">もう一度ロケ <span>↻</span></button>`;
   overlay.classList.remove('hidden');
   resultCard.classList.remove('hidden');
-  document.querySelector('#retry-button').addEventListener('click', startGame);
+  document.querySelector('#retry-button').addEventListener('click', () => startGame());
 }
 
 function stopDaigo() {
@@ -129,6 +144,13 @@ function stopDaigo() {
   const remaining = state.duration - state.elapsed;
   if (remaining <= 0) return;
   const result = scoreStop(remaining);
+  prepareStageAssessment();
+  if (state.stageId === 'beach') {
+    state.gullCount = 0;
+    state.stageAssessment = `${getStage(state.stageId).assessment}：0羽（未救出）`;
+  } else if (state.stageId === 'lighthouse') {
+    state.stageAssessment = `${getStage(state.stageId).assessment}：未採点（ストップ成功）`;
+  }
   state.stopRemaining = remaining;
   state.mode = 'stopping';
   phaseLabel.textContent = 'トキ助、確保！';
@@ -155,16 +177,21 @@ function taunt() {
   playTone(740, 0.08);
 }
 
-function endDive() {
+function calculateCurrentArt() {
   const retortSync = state.currentLine?.[0] === 'トキ助';
-  const art = calculateArtScore({
+  return calculateArtScore({
     conversationProgress: state.conversationIndex + 1,
     tauntCount: state.taunts,
     retortSync,
     diveStyle: state.diveStyle,
-    special: state.special
+    special: state.special,
+    stageQuality: state.stageId === 'dike' ? null : state.stageQuality
   });
-  state.artResult = art;
+}
+
+function endDive() {
+  state.artResult ??= calculateCurrentArt();
+  skipButton.classList.add('hidden');
   showResult(0, '落ちたがな！', 0, true);
   phaseLabel.textContent = '審査待ち';
   playTone(110, 0.5, 'triangle', 0.045);
@@ -175,10 +202,12 @@ function endDive() {
       <p class="result-kicker">特別審査委員会</p>
       <h2>しかし……</h2>
       <p class="ceremony-subtitle">芸術点の審査を開始します</p>
+      <button class="primary-button hidden" id="ceremony-retry">もう一度ロケ <span>↻</span></button>
+      ${state.stageAssessment ? `<p class="stage-assessment">${state.stageAssessment}</p>` : ''}
       <div class="award-list"></div>
       <div class="grand-line">0<small>点</small></div>
       <p class="highest-line hidden">止める必要があったのだろうか</p>
-      <button class="primary-button" id="ceremony-retry">もう一度ロケ <span>↻</span></button>`;
+      `;
     ceremonyCard.classList.remove('hidden');
     const list = ceremonyCard.querySelector('.award-list');
     const total = ceremonyCard.querySelector('.grand-line');
@@ -195,7 +224,7 @@ function endDive() {
         const partial = rows.slice(0, awardIndex).reduce((sum, entry) => sum + entry.score, 0);
         total.innerHTML = `${partial.toLocaleString('ja-JP')}<small>点</small>`;
         playTone(320 + awardIndex * 50, 0.09, 'triangle');
-        window.setTimeout(announce, 560);
+        window.setTimeout(announce, 480);
       } else {
         state.resultScore = state.artResult.total;
         const best = Math.max(state.best, state.resultScore);
@@ -206,12 +235,20 @@ function endDive() {
         }
         total.innerHTML = `${state.artResult.total.toLocaleString('ja-JP')}<small>点</small>`;
         ceremonyCard.querySelector('.highest-line').classList.toggle('hidden', !state.artResult.highest);
-        ceremonyCard.querySelector('#ceremony-retry').addEventListener('click', startGame);
+        const retryButton = ceremonyCard.querySelector('#ceremony-retry');
+        retryButton.classList.remove('hidden');
+        retryButton.addEventListener('click', () => startGame());
         playTone(880, 0.28, 'triangle', 0.05);
       }
     };
     announce();
-  }, 1250);
+  }, 1000);
+}
+
+function finishDive() {
+  if (state.mode !== 'diving') return;
+  state.mode = 'scoring-art';
+  endDive();
 }
 
 function drawBackground(w, h, time, progress) {
@@ -268,6 +305,220 @@ function drawBackground(w, h, time, progress) {
   drawBoat(boatX, horizon - 20);
   for (let i = 0; i < 3; i++) drawGull(((i * 320 + time * (14 + i * 4)) % (w + 60)) - 30, h * (0.18 + i * 0.07), time + i);
   drawDistantIsland(w, horizon);
+}
+
+function drawHarborBackground(w, h, time, progress) {
+  const horizon = h * 0.43;
+  const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+  sky.addColorStop(0, '#77c9dc');
+  sky.addColorStop(1, '#e1eed1');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, horizon);
+  ctx.fillStyle = '#fff0bd';
+  ctx.beginPath();
+  ctx.arc(w * 0.84, h * 0.15, h * 0.05, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#419eaa';
+  ctx.fillRect(0, horizon, w, h - horizon);
+  for (let row = 0; row < 8; row++) {
+    const y = horizon + 18 + row * 15;
+    ctx.fillStyle = row % 2 ? 'rgba(255,255,255,.46)' : 'rgba(16,91,117,.3)';
+    for (let x = -50; x < w + 70; x += 112) {
+      ctx.fillRect(x + ((time * 22 + row * 18) % 112), y, 42, 2);
+    }
+  }
+  drawDistantIsland(w, horizon + 10);
+  const sway = Math.sin(time * 1.8) * 3;
+  for (let i = 0; i < 3; i++) {
+    const x = w * (0.08 + i * 0.28);
+    const y = h * (0.53 + (i % 2) * 0.035) + sway;
+    ctx.fillStyle = i % 2 ? '#f5e4bd' : '#f7f1df';
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + 115, y);
+    ctx.lineTo(x + 98, y + 22);
+    ctx.lineTo(x + 14, y + 22);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = i % 2 ? '#c95848' : '#347a83';
+    ctx.fillRect(x + 40, y - 14, 42, 14);
+    ctx.fillStyle = '#fff8e6';
+    ctx.fillRect(x + 48, y - 12, 12, 9);
+    ctx.fillStyle = '#323d49';
+    for (let fish = 0; fish < 3; fish++) {
+      const fx = x + 24 + fish * 18;
+      ctx.beginPath();
+      ctx.ellipse(fx, y - 3 + Math.sin(time * 5 + fish) * 2, 6, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.fillStyle = '#9b7656';
+  ctx.fillRect(0, h * 0.76, w, h * 0.24);
+  ctx.fillStyle = '#d7b98b';
+  ctx.fillRect(0, h * 0.75, w, 10);
+  for (let x = 20; x < w; x += 55) {
+    ctx.fillStyle = x % 2 ? '#e8d0a6' : '#806747';
+    ctx.fillRect(x, h * 0.77, 3, h * 0.23);
+  }
+  ctx.strokeStyle = '#e5c27e';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(w * 0.04, h * 0.88);
+  ctx.bezierCurveTo(w * 0.22, h * 0.84, w * 0.17, h * 0.95, w * 0.39, h * 0.91);
+  ctx.stroke();
+  for (let i = 0; i < 4; i++) {
+    const x = 60 + i * 110;
+    const y = h * 0.69 + (i % 2) * 9;
+    ctx.fillStyle = '#f1ead7';
+    ctx.fillRect(x, y, 39, 28);
+    ctx.fillStyle = '#d8d2c2';
+    ctx.fillRect(x + 3, y + 3, 33, 5);
+    ctx.fillStyle = '#58616a';
+    ctx.fillRect(x + 8, y + 14, 18, 5);
+  }
+  for (let i = 0; i < 3; i++) drawGull(((i * 350 + time * (18 + i * 4)) % (w + 60)) - 30, h * (0.17 + i * 0.07), time + i);
+  if (progress > 0.45) {
+    for (let i = 0; i < 5; i++) {
+      const x = w * (0.62 + i * 0.06);
+      const bounce = Math.max(0, Math.sin(time * 8 + i * 1.7)) * 18;
+      ctx.fillStyle = '#f3d16f';
+      ctx.beginPath();
+      ctx.ellipse(x, h * 0.56 - sway - bounce, 9, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(x + 7, h * 0.56 - sway - bounce);
+      ctx.lineTo(x + 13, h * 0.56 - sway - bounce - 2);
+      ctx.lineTo(x + 8, h * 0.56 - sway - bounce + 3);
+      ctx.fill();
+    }
+  }
+}
+
+function drawBeachBackground(w, h, time, progress) {
+  const horizon = h * 0.42;
+  const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+  sky.addColorStop(0, '#78cde5');
+  sky.addColorStop(1, '#e8f3d9');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, horizon);
+  ctx.fillStyle = '#fff0bf';
+  ctx.beginPath();
+  ctx.arc(w * 0.82, h * 0.16, h * 0.05, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#439fae';
+  ctx.fillRect(0, horizon, w, h * 0.28);
+  for (let row = 0; row < 7; row++) {
+    const y = horizon + 15 + row * 18 + Math.sin(time * 1.4 + row) * 2;
+    ctx.fillStyle = row % 2 ? 'rgba(255,255,255,.55)' : 'rgba(17,100,125,.3)';
+    for (let x = -40; x < w + 50; x += 98) {
+      ctx.fillRect(x + ((time * 30 + row * 22) % 98), y, 38, 2);
+    }
+  }
+  const shore = h * 0.68 + Math.sin(time * 1.7) * 3;
+  ctx.fillStyle = '#eccb93';
+  ctx.fillRect(0, shore, w, h - shore);
+  ctx.fillStyle = '#fff0c9';
+  ctx.fillRect(0, shore, w, 7);
+  ctx.fillStyle = '#d9b77f';
+  for (let x = 12; x < w; x += 48) ctx.fillRect(x, h * 0.78 + (x % 3) * 5, 18, 2);
+  for (let i = 0; i < 6; i++) {
+    const x = 60 + i * 145;
+    const y = h * (0.76 + (i % 3) * 0.055);
+    if (i % 2) {
+      ctx.fillStyle = '#fff1d2';
+      ctx.beginPath();
+      ctx.ellipse(x, y, 9, 5, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#e6a783';
+      ctx.beginPath();
+      ctx.ellipse(x, y, 5, 3, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = '#d77759';
+      ctx.fillRect(x - 8, y, 16, 8);
+      ctx.fillRect(x - 12, y - 3, 4, 4);
+      ctx.fillRect(x + 8, y - 3, 4, 4);
+    }
+  }
+  ctx.strokeStyle = '#795d44';
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.moveTo(w * 0.12, h * 0.87);
+  ctx.lineTo(w * 0.26, h * 0.82);
+  ctx.lineTo(w * 0.34, h * 0.85);
+  ctx.stroke();
+  for (let i = 0; i < 4; i++) drawGull(((i * 280 + time * (12 + i * 3)) % (w + 60)) - 30, h * (0.2 + i * 0.06), time + i);
+  const footprintCount = Math.min(20, Math.floor(progress * 25));
+  ctx.fillStyle = 'rgba(141,105,66,.42)';
+  for (let i = 0; i < footprintCount; i++) {
+    const x = w * 0.23 + i * 11;
+    const y = h * 0.79 + (i % 2) * 9;
+    ctx.fillRect(x, y, 5, 3);
+  }
+}
+
+function drawLighthouseBackground(w, h, time, progress) {
+  const camera = progress * h * 0.18;
+  const horizon = h * 0.48 - camera * 0.35;
+  const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+  sky.addColorStop(0, '#68b8d5');
+  sky.addColorStop(1, '#e9e9cf');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, horizon);
+  ctx.fillStyle = '#fff0bc';
+  ctx.beginPath();
+  ctx.arc(w * 0.18, h * 0.16, h * 0.05, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#397e9a';
+  ctx.fillRect(0, horizon, w, h - horizon);
+  for (let row = 0; row < 8; row++) {
+    const y = horizon + row * 17;
+    ctx.fillStyle = row % 2 ? 'rgba(255,255,255,.44)' : 'rgba(15,76,108,.3)';
+    for (let x = -30; x < w + 40; x += 104) {
+      ctx.fillRect(x + ((time * 19 + row * 15) % 104), y, 37, 2);
+    }
+  }
+  const towerTop = h * 0.23 - camera;
+  const towerBottom = h * 0.8 - camera;
+  const towerX = w * 0.67;
+  ctx.fillStyle = '#f5f0df';
+  ctx.beginPath();
+  ctx.moveTo(towerX - 56, towerBottom);
+  ctx.lineTo(towerX - 37, towerTop + 35);
+  ctx.lineTo(towerX + 37, towerTop + 35);
+  ctx.lineTo(towerX + 56, towerBottom);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#d76658';
+  for (let band = 0; band < 3; band++) {
+    const y = towerTop + 105 + band * 105;
+    ctx.fillRect(towerX - 47 + band * 4, y, 94 - band * 8, 15);
+  }
+  ctx.fillStyle = '#394852';
+  ctx.fillRect(towerX - 43, towerTop + 25, 86, 13);
+  ctx.fillStyle = '#f0d47a';
+  ctx.fillRect(towerX - 25, towerTop + 1, 50, 25);
+  ctx.fillStyle = 'rgba(255,248,184,.18)';
+  ctx.save();
+  ctx.translate(towerX, towerTop + 12);
+  ctx.rotate(time * 0.75);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(w * 0.55, -34);
+  ctx.lineTo(w * 0.55, 34);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = '#f9f0d8';
+  for (let step = 0; step < 12; step++) {
+    const x = w * 0.39 + step * 11;
+    const y = towerBottom - step * 22;
+    ctx.fillRect(x, y, 48, 4);
+    ctx.fillRect(x + 42, y - 16, 4, 20);
+  }
+  ctx.fillStyle = '#b89c70';
+  ctx.fillRect(0, h * 0.8, w, h * 0.2);
+  for (let i = 0; i < 3; i++) drawGull(((i * 340 + time * (17 + i * 4)) % (w + 50)) - 25, h * (0.15 + i * 0.08), time + i);
 }
 
 function drawBoat(x, y) {
@@ -473,18 +724,256 @@ function drawCaption(w, h, text, danger = false) {
   ctx.textAlign = 'left';
 }
 
+function drawFish(x, y, scale = 1, color = '#f3d16f') {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.ellipse(x, y, 8 * scale, 4 * scale, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(x + 6 * scale, y);
+  ctx.lineTo(x + 12 * scale, y - 4 * scale);
+  ctx.lineTo(x + 12 * scale, y + 4 * scale);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#283b4c';
+  ctx.fillRect(x - 4 * scale, y - scale, 1.5 * scale, 1.5 * scale);
+}
+
+function drawBeachWalkWater(w, h, x, ground, progress, time) {
+  const submerge = Math.max(0, Math.min(1, (progress - 0.42) / 0.58));
+  if (submerge <= 0) return;
+  const surface = ground + 8 - submerge * 64;
+  ctx.fillStyle = 'rgba(47,151,171,.86)';
+  ctx.fillRect(x - 34, surface, w - x + 34, h - surface);
+  ctx.fillStyle = '#d7faf1';
+  for (let wave = 0; wave < 5; wave++) {
+    ctx.fillRect(x - 30 + ((time * 24 + wave * 69) % (w - x + 30)), surface + wave * 7, 24, 2);
+  }
+}
+
+function drawSplash(w, h, x, surface, progress, scale = 1) {
+  if (progress <= 0) return;
+  const age = Math.min(1, progress);
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, age * 2);
+  ctx.strokeStyle = '#f2fff5';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.ellipse(x, surface, 14 + age * 58 * scale, 5 + age * 5, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  for (let i = 0; i < 9; i++) {
+    const angle = Math.PI * (0.08 + i * 0.105);
+    const distance = 18 + age * 70 * scale;
+    pixel(x + Math.cos(angle) * distance, surface - Math.sin(angle) * (18 + age * 36 * scale), 5, 6, i % 2 ? '#f8fff2' : '#9fe8ea');
+  }
+  ctx.restore();
+}
+
+function drawSpinningPenta(x, y, time, progress, revolutions = 1) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(progress * Math.PI * 2 * revolutions);
+  drawCharacter(0, 29, 'penta', time, 0, 'walk');
+  ctx.restore();
+}
+
+function drawHarborFinale(w, h, time, progress) {
+  const quality = state.stageQuality;
+  const rich = state.artResult?.total >= 10300;
+  const fishCount = 4 + quality * 4 + (rich ? 4 : 0);
+  const x = w * (0.47 + Math.min(progress, 0.45) * 0.82);
+  const ground = h * 0.61 + Math.sin(time * 1.8) * 3;
+  if (progress < 0.5) {
+    drawCharacter(w * 0.29, h * 0.75, 'perry', time, 1);
+    drawCharacter(w * 0.35, h * 0.75, 'tokisuke', time, 1);
+    drawCharacter(x, ground - Math.sin(progress * Math.PI * 2) * 55, 'penta', time, 0, progress > 0.08 ? 'fall' : 'walk', progress);
+    for (let i = 0; i < fishCount; i++) {
+      const arc = Math.sin(progress * Math.PI + i * 0.38);
+      const fishX = x - 74 + (i % 7) * 22 + progress * 74;
+      const fishY = ground - 20 - arc * (26 + (i % 3) * 9);
+      drawFish(fishX, fishY, 0.8, i % 3 ? '#f2c65d' : '#a9d8d0');
+    }
+    if (progress > 0.3 && progress < 0.52) {
+      ctx.fillStyle = 'rgba(255,255,255,.16)';
+      ctx.fillRect(0, 0, w, h);
+      drawCaption(w, h, '魚たちと謎のスローモーション');
+    }
+  } else {
+    const splashProgress = Math.min(1, (progress - 0.5) * 3);
+    drawSplash(w, h, w * 0.72, h * 0.65, splashProgress, rich ? 1.4 : 1);
+    for (let i = 0; i < fishCount; i++) {
+      const angle = (i / fishCount) * Math.PI * 2 + time * 0.15;
+      const radius = 30 + (i % 3) * 14;
+      const fishX = w * 0.72 + Math.cos(angle) * radius;
+      const fishY = h * 0.62 + Math.sin(angle) * radius * 0.36;
+      drawFish(fishX, fishY, 0.85, i % 2 ? '#f2c65d' : '#a9d8d0');
+    }
+    if (rich) {
+      ctx.strokeStyle = 'rgba(255,222,140,.9)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(w * 0.73, h * 0.61, 58, Math.PI, Math.PI * 2);
+      ctx.stroke();
+    }
+    if (progress > 0.86) {
+      drawCharacter(w * 0.72, h * 0.65, 'penta', time, 0, 'walk');
+      drawFish(w * 0.72 - 5, h * 0.65 - 61, 0.9);
+      drawCaption(w, h, '魚側に行くな！！');
+    }
+  }
+}
+
+function drawBeachFinale(w, h, time, progress) {
+  const x = w * 0.69;
+  const ground = h * 0.78;
+  const high = state.artResult?.total >= 10300;
+  const gulls = state.gullCount;
+  if (progress < 0.64) {
+    drawCharacter(w * 0.58, ground, 'perry', time, 0.7);
+    drawCharacter(w * 0.63, ground, 'tokisuke', time, 0.9);
+    drawCharacter(x, ground, 'penta', time, 0.4);
+    const alreadySubmerged = Math.max(0, Math.min(1, (state.elapsed / state.duration - 0.42) / 0.58));
+    const submerge = alreadySubmerged + (1 - alreadySubmerged) * Math.max(0, Math.min(1, progress / 0.48));
+    const surface = ground + 8 - submerge * 64;
+    ctx.fillStyle = 'rgba(47,151,171,.86)';
+    ctx.fillRect(w * 0.43, surface, w * 0.57, h - surface);
+    ctx.fillStyle = '#d7faf1';
+    for (let wave = 0; wave < 6; wave++) {
+      ctx.fillRect(w * 0.44 + ((time * 24 + wave * 69) % (w * 0.54)), surface + wave * 7, 24, 2);
+    }
+    if (progress > 0.52) {
+      ctx.strokeStyle = 'rgba(235,255,248,.8)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(x, surface + 3, 14 + (progress - 0.52) * 100, 4, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    if (progress > 0.56) drawCaption(w, h, '……妙に静かな時間');
+  } else {
+    const rescue = Math.min(1, (progress - 0.64) / 0.25);
+    const landX = w * (0.69 - rescue * 0.24);
+    const landY = ground - Math.sin(rescue * Math.PI) * 100;
+    ctx.fillStyle = 'rgba(47,151,171,.86)';
+    ctx.fillRect(w * 0.43, h * 0.72, w * 0.57, h * 0.28);
+    ctx.fillStyle = '#d7faf1';
+    ctx.fillRect(w * 0.44, h * 0.72, w * 0.56, 4);
+    const visibleGulls = Math.min(gulls, Math.ceil(rescue * gulls));
+    for (let i = 0; i < visibleGulls; i++) {
+      const angle = (i / Math.max(gulls, 1)) * Math.PI * 2 + time * (0.22 + (i % 5) * 0.015);
+      const radius = 28 + (i % 6) * (high ? 10 : 6);
+      const gx = x + Math.cos(angle) * radius - rescue * 85;
+      const gy = h * 0.55 + Math.sin(angle) * radius * 0.6 - rescue * 28;
+      drawGull(gx, gy, time + i * 0.4);
+    }
+    if (progress < 0.92) {
+      drawSpinningPenta(landX, landY - 28, time, rescue * 0.45, 0.3);
+      drawCaption(w, h, `ウミネコ ${visibleGulls}羽が救助中`);
+    } else {
+      drawCharacter(landX, ground, 'penta', time, 0);
+      drawCharacter(landX - 56, ground, 'tokisuke', time, 0);
+      drawCharacter(landX - 112, ground, 'perry', time, 0);
+      drawCaption(w, h, 'ウミネコに迷惑かけんな！');
+    }
+  }
+}
+
+function drawLighthouseFinale(w, h, time, progress) {
+  const rich = state.artResult?.total >= 10300;
+  const x = w * (0.54 + Math.sin(progress * Math.PI * 3) * 0.12);
+  const y = h * (0.62 - Math.sin(progress * Math.PI) * 0.35);
+  const trailColors = rich
+    ? ['#ff6b5d', '#ffd467', '#8ee6ce', '#7eb7ff', '#d49cff']
+    : ['#fff0a8', '#b9f4ed', '#fff'];
+  ctx.save();
+  ctx.lineWidth = rich ? 5 : 3;
+  for (let i = 0; i < trailColors.length; i++) {
+    ctx.strokeStyle = trailColors[i];
+    ctx.globalAlpha = 0.75 - i * 0.08;
+    ctx.beginPath();
+    ctx.moveTo(x - 85 - i * 7, y + 40 + i * 4);
+    ctx.quadraticCurveTo(x - 35, y + 92 + Math.sin(time + i) * 8, x + 5, y + 29);
+    ctx.stroke();
+  }
+  ctx.restore();
+  const birds = rich ? 12 : 5;
+  for (let i = 0; i < birds; i++) {
+    const angle = time * 1.4 + (i / birds) * Math.PI * 2;
+    drawGull(x + Math.cos(angle) * (45 + (i % 3) * 8), y - 25 + Math.sin(angle) * 27, time + i);
+  }
+  drawSpinningPenta(x, y, time, progress, rich ? 3 : 1.5);
+  if (progress > 0.58) {
+    const splash = Math.min(1, (progress - 0.58) / 0.23);
+    drawSplash(w, h, w * 0.65, h * 0.75, splash, rich ? 1.7 : 1);
+  }
+  if (progress > 0.82) {
+    ctx.fillStyle = '#f0d477';
+    ctx.beginPath();
+    ctx.ellipse(w * 0.65, h * 0.74, 30, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#fff2bb';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(w * 0.65, h * 0.72, 30, 8, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    drawCharacter(w * 0.65, h * 0.74, 'penta', time, 0);
+    if (rich) {
+      for (let i = 0; i < 18; i++) {
+        const fx = (i * 73 + Math.floor(time * 42)) % w;
+        const fy = (i * 37 + Math.floor(time * 25)) % Math.max(1, Math.floor(h * 0.8));
+        pixel(fx, fy, 4, 5, trailColors[i % trailColors.length]);
+      }
+      drawCaption(w, h, '本日の空中演出、満点！');
+    } else {
+      drawCaption(w, h, '浮き輪で無事帰還');
+    }
+  } else if (progress > 0.3) {
+    drawCaption(w, h, rich ? '虹色の軌跡、追加！' : '灯台を背景に大回転！');
+  }
+}
+
+function prepareStageAssessment() {
+  if (state.stageId === 'dike') return;
+  const label = getStage(state.stageId).assessment;
+  const flow = (state.taunts * 0.58) + (state.conversationIndex >= 4 ? 0.65 : 0) + Math.random() * 1.25;
+  state.stageQuality = Math.max(0, Math.min(3, Math.floor(flow)));
+  if (state.stageId === 'harbor') {
+    const sync = Math.min(99, 48 + state.stageQuality * 15 + Math.floor(Math.random() * 8));
+    state.stageAssessment = `${label}：${sync}%`;
+  } else if (state.stageId === 'beach') {
+    state.gullCount = 5 + state.stageQuality * 6;
+    state.stageAssessment = `${label}：${state.gullCount}羽`;
+  } else {
+    const ratings = ['一回転', 'なかなかの二回転', '鳥との編隊飛行', '虹色三回転・満点級'];
+    state.stageAssessment = `${label}：${ratings[state.stageQuality]}`;
+  }
+}
+
 function render(time) {
   const { width: w, height: h } = dimensions();
+  const stage = getStage(state.stageId);
   const elapsed = state.mode === 'playing' || state.mode === 'stopping'
     ? state.elapsed
     : state.mode === 'title' ? 0 : state.elapsed;
   const walkProgress = Math.min(1, elapsed / state.duration);
-  drawBackground(w, h, elapsed, walkProgress);
-  const ground = h * 0.78;
-  const baseX = w * 0.25 + walkProgress * w * 0.38;
+  if (state.stageId === 'dike') drawBackground(w, h, elapsed, walkProgress);
+  else if (state.stageId === 'harbor') drawHarborBackground(w, h, elapsed, walkProgress);
+  else if (state.stageId === 'beach') drawBeachBackground(w, h, elapsed, walkProgress);
+  else drawLighthouseBackground(w, h, elapsed, walkProgress);
+  let ground = h * 0.78;
+  let baseX = w * 0.25 + walkProgress * w * 0.38;
+  if (state.stageId === 'harbor') {
+    const boarding = Math.max(0, Math.min(1, (walkProgress - 0.25) / 0.2));
+    ground = h * (0.76 - boarding * 0.15) + Math.sin(time * 1.8) * boarding * 3;
+    baseX = w * (0.22 + walkProgress * 0.38);
+  } else if (state.stageId === 'beach') {
+    baseX = w * (0.23 + walkProgress * 0.36);
+  } else if (state.stageId === 'lighthouse') {
+    ground = h * (0.78 - walkProgress * 0.18);
+    baseX = w * (0.29 + walkProgress * 0.12);
+  }
   const panic = state.mode === 'playing' ? Math.max(0, 1 - (state.duration - elapsed) / 5) : 0;
   const diveProgress = state.mode === 'diving'
-    ? Math.max(0, Math.min(1, (time * 1000 - state.diveStarted) / 1800))
+    ? Math.max(0, Math.min(1, (time * 1000 - state.diveStarted) / stage.finaleDuration))
     : 0;
   const edgeX = w * 1.12 - walkProgress * w * 0.37;
   let pentaPose = 'walk';
@@ -498,22 +987,32 @@ function render(time) {
     pentaX -= 8;
     tokisukeX -= 23;
   }
-  if (state.mode === 'diving' && diveProgress > 0.06) pentaPose = 'fall';
-  if (state.mode === 'diving') drawDiveSplash(w, h, edgeX, diveProgress);
-  const reaction = state.mode === 'diving' ? 1 : panic;
-  drawCharacter(perryX, ground, 'perry', time, reaction * 0.8);
-  drawCharacter(tokisukeX, ground, 'tokisuke', time, reaction, tokisukePose);
-  drawCharacter(pentaX, ground, 'penta', time, 0, pentaPose, diveProgress);
+  const stageFinale = state.mode === 'diving' && state.stageId !== 'dike';
+  if (stageFinale) {
+    if (state.stageId === 'harbor') drawHarborFinale(w, h, time, diveProgress);
+    else if (state.stageId === 'beach') drawBeachFinale(w, h, time, diveProgress);
+    else drawLighthouseFinale(w, h, time, diveProgress);
+  } else {
+    if (state.mode === 'diving' && diveProgress > 0.06) pentaPose = 'fall';
+    if (state.mode === 'diving') drawDiveSplash(w, h, edgeX, diveProgress);
+    const reaction = state.mode === 'diving' ? 1 : panic;
+    drawCharacter(perryX, ground, 'perry', time, reaction * 0.8);
+    drawCharacter(tokisukeX, ground, 'tokisuke', time, reaction, tokisukePose);
+    drawCharacter(pentaX, ground, 'penta', time, 0, pentaPose, diveProgress);
+    if (state.stageId === 'beach' && state.mode !== 'diving') {
+      drawBeachWalkWater(w, h, pentaX, ground, walkProgress, time);
+    }
 
-  if (state.currentLine && state.mode === 'playing') {
-    const speakerX = {
-      'ペン太': pentaX,
-      'トキ助': tokisukeX,
-      'ペリー': perryX
-    }[state.currentLine[0]] ?? tokisukeX;
-    drawSpeech(speakerX, ground - 63, state.currentLine[0], state.currentLine[1], w, h);
+    if (state.currentLine && state.mode === 'playing') {
+      const speakerX = {
+        'ペン太': pentaX,
+        'トキ助': tokisukeX,
+        'ペリー': perryX
+      }[state.currentLine[0]] ?? tokisukeX;
+      drawSpeech(speakerX, ground - 63, state.currentLine[0], state.currentLine[1], w, h);
+    }
+    if (state.tauntText && state.elapsed < state.tauntUntil && state.mode === 'playing') drawCaption(w, h, state.tauntText);
   }
-  if (state.tauntText && state.elapsed < state.tauntUntil && state.mode === 'playing') drawCaption(w, h, state.tauntText);
 
   if (state.mode === 'playing' && state.duration - elapsed <= 5 && state.duration - elapsed > 0) {
     const remaining = state.duration - elapsed;
@@ -526,7 +1025,7 @@ function render(time) {
       ctx.textAlign = 'left';
     }
   }
-  if (state.mode === 'diving') {
+  if (state.mode === 'diving' && state.stageId === 'dike') {
     if (state.special && diveProgress > 0.82) {
       ctx.fillStyle = 'rgba(14, 20, 35, .42)';
       ctx.fillRect(0, 0, w, h);
@@ -558,6 +1057,7 @@ function tick(now) {
   const delta = Math.min((now - state.lastFrame) / 1000, 0.05);
   state.lastFrame = now;
   if (state.mode === 'playing') {
+    const alertLines = STAGE_ALERT_LINES[state.stageId];
     state.elapsed += delta;
     if (state.elapsed >= state.nextLineAt && state.elapsed < state.duration - 5) {
       state.conversationIndex += 1;
@@ -568,14 +1068,14 @@ function tick(now) {
     if (state.elapsed >= state.duration - 5 && !state.warningPlayed) {
       state.warningPlayed = true;
       state.alertIndex = 0;
-      state.currentLine = ALERT_LINES[state.alertIndex];
+      state.currentLine = alertLines[state.alertIndex];
       state.nextAlertAt = state.elapsed + 0.8;
       phaseLabel.textContent = '異変に気付いた';
       playTone(600, 0.08);
-    } else if (state.warningPlayed && state.alertIndex < ALERT_LINES.length - 1
+    } else if (state.warningPlayed && state.alertIndex < alertLines.length - 1
       && state.elapsed >= state.nextAlertAt && state.duration - state.elapsed > 0.7) {
       state.alertIndex += 1;
-      state.currentLine = ALERT_LINES[state.alertIndex];
+      state.currentLine = alertLines[state.alertIndex];
       state.nextAlertAt += 0.8;
       if (state.currentLine[0] === 'トキ助') playTone(430, 0.06);
     }
@@ -586,23 +1086,36 @@ function tick(now) {
       state.mode = 'diving';
       state.diveStarted = now;
       state.special = state.taunts >= 2 || state.conversationIndex >= 4;
+      prepareStageAssessment();
+      state.artResult = calculateCurrentArt();
       phaseLabel.textContent = 'まさかの展開';
       tapHint.classList.add('hidden');
-      state.currentLine = ALERT_LINES[state.alertIndex];
+      skipButton.classList.remove('hidden');
+      state.currentLine = STAGE_ALERT_LINES[state.stageId][Math.max(0, state.alertIndex)];
       playTone(state.diveStyle === 4 ? 880 : 140, 0.55, state.diveStyle === 4 ? 'triangle' : 'sawtooth', 0.035);
     }
   } else if (state.mode === 'stopping' && now >= state.stopEnd) {
     showResult(state.pendingResult.score, state.pendingResult.grade, state.stopRemaining);
-  } else if (state.mode === 'diving' && now - state.diveStarted >= 1800) {
-    state.mode = 'scoring-art';
-    endDive();
+  } else if (state.mode === 'diving' && now - state.diveStarted >= getStage(state.stageId).finaleDuration) {
+    finishDive();
   }
-  if (state.mode === 'scoring-art') state.mode = 'diving';
   render(now / 1000);
   requestAnimationFrame(tick);
 }
 
-startButton.addEventListener('click', startGame);
+stageOptions.forEach((button) => {
+  button.addEventListener('click', () => {
+    state.stageId = getStage(button.dataset.stage).id;
+    stageOptions.forEach((option) => {
+      const selected = option === button;
+      option.classList.toggle('selected', selected);
+      option.setAttribute('aria-pressed', String(selected));
+    });
+    updateStageHeader();
+  });
+});
+startButton.addEventListener('click', () => startGame());
+skipButton.addEventListener('click', finishDive);
 tauntButton.addEventListener('click', (event) => {
   event.stopPropagation();
   taunt();
@@ -614,7 +1127,8 @@ canvas.addEventListener('pointerdown', (event) => {
 window.addEventListener('keydown', (event) => {
   if (event.code === 'Space' && !event.repeat) {
     event.preventDefault();
-    stopDaigo();
+    if (state.mode === 'diving') finishDive();
+    else stopDaigo();
   }
 });
 soundToggle.addEventListener('click', () => {
