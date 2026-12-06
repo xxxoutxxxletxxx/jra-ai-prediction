@@ -135,6 +135,17 @@ def build_horse_entry(row):
 
     odds = parse_float_or_none(row.get("Odds"))
     expected_value = parse_float_or_none(row.get("expected_value")) if odds is not None else None
+    raw_attention_flag = str(row.get("attention_flag") or "").strip().lower()
+    if raw_attention_flag not in {"", "true", "false", "1", "0"}:
+        raise ValueError(f"attention_flag の値が不正です: {raw_attention_flag}")
+    attention_flag = raw_attention_flag in {"true", "1"}
+    raw_signal_count = str(row.get("attention_signal_count") or "").strip()
+    try:
+        attention_signal_count = int(raw_signal_count) if raw_signal_count else 0
+    except ValueError as exc:
+        raise ValueError(f"attention_signal_count の値が不正です: {raw_signal_count}") from exc
+    if attention_signal_count < 0:
+        raise ValueError("attention_signal_count は0以上である必要があります")
 
     entry = {
         "umaban": umaban,
@@ -145,6 +156,8 @@ def build_horse_entry(row):
         "odds": odds,
         "popularity": popularity,
         "expected_value": expected_value,
+        "attention_flag": attention_flag,
+        "attention_signal_count": attention_signal_count,
     }
     selected_model = str(row.get("selected_model") or "").strip()
     if selected_model:

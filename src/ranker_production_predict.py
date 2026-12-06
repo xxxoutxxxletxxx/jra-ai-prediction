@@ -46,6 +46,15 @@ MODEL_B_EXCLUDED_FEATURES = {
 MODEL_B_FEATURE_COUNT = 115
 MODEL_B_MODE = "production_as_of_model_b"
 LOGGER = logging.getLogger(__name__)
+ATTENTION_FEATURES = (
+    "rv_early_position_ability",
+    "rv_dist_apt_n",
+    "career_places",
+    "rv_effective_races",
+    "races_last_365d",
+)
+ATTENTION_QUANTILE = 0.75
+ATTENTION_MIN_SIGNALS = 2
 
 
 def _race_first_prize(row: pd.Series) -> float:
@@ -205,13 +214,46 @@ def _validate_features(training: pd.DataFrame, upcoming: pd.DataFrame,
         raise RuntimeError(f"学習データのRanker特徴量が全欠損です: {missing_values}")
 
 
+def _add_attention_flags(training: pd.DataFrame, upcoming: pd.DataFrame) -> pd.DataFrame:
+    """Past-only, informational flag; it never changes ranks or probabilities."""
+    missing_train = [name for name in ATTENTION_FEATURES if name not in training]
+    missing_upcoming = [name for name in ATTENTION_FEATURES if name not in upcoming]
+    if missing_train or missing_upcoming:
+        raise RuntimeError(
+            f"注意フラグ用特徴量不足: training={missing_train}, upcoming={missing_upcoming}"
+        )
+    thresholds = training[list(ATTENTION_FEATURES)].apply(
+        pd.to_numeric, errors="coerce"
+    ).quantile(ATTENTION_QUANTILE)
+    if thresholds.isna().any():
+        missing = thresholds[thresholds.isna()].index.tolist()
+        raise RuntimeError(f"注意フラグ閾値を計算できない特徴量があります: {missing}")
+    high_count = pd.Series(0, index=upcoming.index, dtype="int8")
+    for feature in ATTENTION_FEATURES:
+        values = pd.to_numeric(upcoming[feature], errors="coerce")
+        high_count = high_count.add(values.gt(thresholds[feature]).fillna(False).astype("int8"))
+    result = upcoming.copy()
+    result["attention_signal_count"] = high_count
+    result["attention_flag"] = (
+        result["prediction_rank"].le(3)
+        & result["attention_signal_count"].ge(ATTENTION_MIN_SIGNALS)
+    )
+    return result
+
+
 def _finalize(
     upcoming: pd.DataFrame,
     metadata: dict,
     features: list[str],
     selected_model: str = "Production Model B",
+    attention_training: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     upcoming = upcoming.copy()
+    if attention_training is not None:
+        upcoming = _add_attention_flags(attention_training, upcoming)
+    else:
+        upcoming["attention_signal_count"] = 0
+        upcoming["attention_flag"] = False
     upcoming["predicted_win_probability"] = upcoming["ranker_win_probability"]
     upcoming["ai_rank"] = upcoming["prediction_rank"]
     upcoming["Odds"] = pd.to_numeric(upcoming["odds"], errors="coerce")
@@ -288,7 +330,12 @@ def predict_scenarios(
                 CALIBRATION_MONTHS,
                 "production_as_of" if baseline_74 else MODEL_B_MODE,
             )
-            results[scenario] = _finalize(predictions, metadata, features)
+            results[scenario] = _finalize(
+                predictions,
+                metadata,
+                features,
+                attention_training=None if baseline_74 else scenario_training,
+            )
             continue
 
         if "race_class_label" not in scenario_upcoming:
@@ -323,7 +370,13 @@ def predict_scenarios(
                 scenario_training["date"]
             ).min().date().isoformat()
             grouped_predictions.append(
-                _finalize(predictions, metadata, grade_features, selected_model)
+                _finalize(
+                    predictions,
+                    metadata,
+                    grade_features,
+                    selected_model,
+                    attention_training=scenario_training,
+                )
             )
         results[scenario] = pd.concat(grouped_predictions, ignore_index=True).sort_values(
             ["date", "race_id", "ai_rank"]
@@ -343,6 +396,7 @@ def write_output(predictions: pd.DataFrame, filename: str = "predictions.csv") -
         "expected_value", "bet_decision", "bet_reason_code", "bet_reason",
         "ranker_score", "model_train_end_date", "evaluation_mode",
         "calibration_temperature", "feature_count", "selected_model",
+        "attention_flag", "attention_signal_count",
         "model_train_start_date", "model_sha256", "race_class_label",
     ]
     with (OUTPUT_DIR / filename).open("w", encoding="utf-8", newline="") as handle:
@@ -381,6 +435,8 @@ def write_output(predictions: pd.DataFrame, filename: str = "predictions.csv") -
                 "selected_model": str(row.get("selected_model", "Production Model B")),
                 "model_train_start_date": str(row.get("model_train_start_date", "")),
                 "model_sha256": str(row.get("model_sha256", "")),
+                "attention_flag": str(bool(row.get("attention_flag", False))).lower(),
+                "attention_signal_count": int(row.get("attention_signal_count", 0)),
                 "race_class_label": str(row.get("race_class_label", "")),
             })
     LOGGER.info("予想出力: %s (%d頭、%dレース)", OUTPUT_DIR / filename, len(predictions), predictions["race_id"].nunique())

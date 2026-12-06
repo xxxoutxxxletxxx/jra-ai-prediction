@@ -36,6 +36,15 @@ function formatExpectedValue(ev, odds) {
   return n.toFixed(2);
 }
 
+function renderAttentionBadge(entry, compact) {
+  if (!entry || entry.attention_flag !== true) return "";
+  var count = Number(entry.attention_signal_count);
+  var label = "注意" + (isFinite(count) ? " " + count + "/5" : "");
+  var className = compact ? "attention-badge-sm" : "attention-badge";
+  return '<span class="' + className + '" title="探索的な注意表示です。自動見送りや順位・勝率補正は行いません。">' +
+    escapeHtml(label) + "</span>";
+}
+
 function minimumBuyOdds(score) {
   var probability = Number(score);
   if (!isFinite(probability) || probability <= 0) return null;
@@ -85,6 +94,7 @@ function renderRecommendCard(containerEl, rec) {
   var oddsText = formatOdds(rec.odds);
   var evText = formatExpectedValue(rec.expected_value, rec.odds);
   var betHtml = "";
+  var attentionHtml = renderAttentionBadge(rec, false);
   var guidance = oddsGuidance(rec);
   if (guidance) {
     betHtml =
@@ -109,6 +119,7 @@ function renderRecommendCard(containerEl, rec) {
       '<span class="rc-umaban">' + escapeHtml(rec.umaban) + "</span>" +
       '<span class="rc-name">' + escapeHtml(rec.bamei) + "</span>" +
     "</div>" +
+    (attentionHtml ? '<div class="attention-note">' + attentionHtml + "</div>" : "") +
     betHtml +
     '<div class="rc-stats">' +
       '<div class="rc-stat"><span class="label">AIスコア</span><span class="value">' + formatScore(rec.score) + "</span></div>" +
@@ -167,7 +178,7 @@ function renderRaceList(track, containerEl) {
           '<span class="mark">' + markForRank(h.rank) + "</span>" +
           '<span class="umaban-badge">' + escapeHtml(h.umaban) + "</span>" +
           '<span class="horse-name">' + escapeHtml(h.bamei) + "</span>" +
-          betBadge +
+          '<span class="horse-badges">' + renderAttentionBadge(h, true) + betBadge + "</span>" +
           '<span class="score">' + formatScore(h.score) + "</span>" +
         "</div>";
     });
@@ -181,7 +192,8 @@ function renderRaceList(track, containerEl) {
           '<span class="all-rank">' + (h.rank || "-") + "</span>" +
           '<span class="all-umaban">' + escapeHtml(h.umaban) + "</span>" +
           '<div class="all-horse-main">' +
-            '<span class="name-line">' + escapeHtml(h.bamei) + "</span>" +
+            '<span class="name-line"><span class="name-line-text">' + escapeHtml(h.bamei) +
+            '</span>' + renderAttentionBadge(h, true) + "</span>" +
             '<span class="sub-line">' +
               "騎手コード " + escapeHtml(h.kisyu_code || "-") + " ・ " +
               "AIスコア " + formatScore(h.score) + " ・ " +

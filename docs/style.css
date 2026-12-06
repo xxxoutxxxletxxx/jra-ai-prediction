@@ -61,6 +61,14 @@ html, body {
   color: var(--text-dim);
 }
 
+.site-header .flag-note {
+  margin: 8px auto 0;
+  max-width: 620px;
+  color: #d7bc83;
+  font-size: 0.72rem;
+  line-height: 1.5;
+}
+
 .archive-link {
   display: inline-block;
   margin-top: 10px;
@@ -216,7 +224,7 @@ html, body {
 
 .top3-row {
   display: grid;
-  grid-template-columns: 26px 34px 1fr auto;
+  grid-template-columns: 26px 34px minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 8px;
   padding: 8px 8px;
@@ -252,6 +260,13 @@ html, body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  min-width: 0;
+}
+
+.horse-badges {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .score {
@@ -284,6 +299,31 @@ html, body {
   font-weight: 700;
   font-size: 0.72rem;
   white-space: nowrap;
+}
+
+.attention-badge,
+.attention-badge-sm {
+  display: inline-block;
+  border: 1px solid rgba(255, 176, 32, 0.5);
+  border-radius: 999px;
+  color: #ffd27a;
+  background: rgba(255, 176, 32, 0.14);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.attention-badge {
+  padding: 3px 10px;
+  font-size: 0.8rem;
+}
+
+.attention-badge-sm {
+  padding: 1px 7px;
+  font-size: 0.68rem;
+}
+
+.attention-note {
+  margin: 0 0 6px;
 }
 
 .bet-yes {
@@ -352,9 +392,17 @@ html, body {
 
 .all-horse-main .name-line {
   font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.all-horse-main .name-line-text {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  min-width: 0;
 }
 
 .all-horse-main .sub-line {
@@ -430,6 +478,6 @@ html, body {
     padding: 24px 20px 60px;
   }
   .top3-row {
-    grid-template-columns: 30px 44px 1fr auto;
+    grid-template-columns: 30px 44px minmax(0, 1fr) auto auto;
   }
 }
