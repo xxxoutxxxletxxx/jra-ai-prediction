@@ -31,11 +31,11 @@ export function scoreStop(secondsRemaining, tauntSeconds = 0) {
   if (secondsRemaining <= 0) return { score: 0, grade: '落ちたがな！', success: false };
   const remaining = Math.min(2, secondsRemaining);
   const timingProgress = Math.max(0, Math.min(1, (2 - remaining) / 1.95));
-  const timingScore = Math.round(100 * (100 ** timingProgress));
+  const timingScore = Math.round(100 * (1000 ** timingProgress));
   const tauntProgress = Math.max(0, Math.min(10, tauntSeconds));
   const tauntBonus = Math.round(10 * (2 ** tauntProgress - 1));
-  const score = Math.min(10000, timingScore + tauntBonus);
-  const grade = secondsRemaining < 0.05 ? '神ストップ'
+  const score = Math.min(100000, timingScore + tauntBonus);
+  const grade = secondsRemaining <= 0.05 ? '神ストップ'
     : secondsRemaining < 0.2 ? 'ギリギリやないか！'
       : secondsRemaining < 0.5 ? 'ええタイミング'
         : secondsRemaining < 1 ? 'まあまあ'
