@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#092b48">
   <meta name="description" content="ペン太、トキ助、ペリーが海辺を歩く、タイミング命のドット絵コメディゲーム。">
   <title>ペン太を止めろ！ — 海辺の4ステージ</title>
-  <link rel="stylesheet" href="style.css?v=stages-6">
+  <link rel="stylesheet" href="style.css?v=score-taunt-8">
 </head>
 <body>
   <main class="game-shell">
@@ -39,7 +39,18 @@
         <div class="overlay-card result-card hidden" id="result-card" aria-live="polite"></div>
         <div class="overlay-card ceremony-card hidden" id="ceremony-card" aria-live="polite"></div>
       </div>
-      <button class="taunt-button" id="taunt-button" type="button" aria-label="番組スタッフが煽る">煽る <span>＋</span></button>
+      <button class="taunt-button" id="taunt-button" type="button" aria-label="長押しで煽って歩行速度を2倍にする">煽る <span>長押し</span></button>
+      <div class="dive-quicktime hidden" id="dive-quicktime" role="group" aria-label="飛び込みボタンチャレンジ">
+        <p class="dive-quicktime-status" aria-live="polite">
+          光ったボタンを押せ！ 残り <b id="dive-quicktime-timer">3.5</b>秒・<b id="dive-quicktime-hits">成功 0回</b>
+        </p>
+        <div class="dive-quicktime-buttons">
+          <button type="button" data-dive-button="0" aria-label="ボタン1" aria-pressed="false">1</button>
+          <button type="button" data-dive-button="1" aria-label="ボタン2" aria-pressed="false">2</button>
+          <button type="button" data-dive-button="2" aria-label="ボタン3" aria-pressed="false">3</button>
+          <button type="button" data-dive-button="3" aria-label="ボタン4" aria-pressed="false">4</button>
+        </div>
+      </div>
       <button class="title-return-button hidden" id="title-return-button" type="button">タイトルへ</button>
       <div class="tap-hint hidden" id="tap-hint">タップで止めろ！</div>
       <button class="animation-skip hidden" id="animation-skip" type="button">演出をスキップ »</button>
@@ -50,6 +61,6 @@
       <span>音声：<button id="sound-toggle" class="sound-toggle" type="button" aria-pressed="false">OFF</button></span>
     </footer>
   </main>
-  <script type="module" src="src/app.js?v=pixel-detail-7"></script>
+  <script type="module" src="src/app.js?v=score-taunt-8"></script>
 </body>
 </html>

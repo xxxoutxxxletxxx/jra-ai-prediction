@@ -55,9 +55,17 @@ canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; 
 .primary-button:active { transform: translateY(2px); box-shadow: 0 2px 0 #b5423c; }
 .primary-button span { margin-left: 9px; }
 .fine-print { margin: 15px 0 0; color: #99b5bd; font-size: 9px; }
-.taunt-button { position: absolute; z-index: 4; right: 16px; bottom: 15px; padding: 9px 13px; border: 1px solid rgba(255,255,255,.65); border-radius: 6px; background: rgba(21, 46, 61, .8); color: #fff4d7; font-size: 12px; font-weight: 700; cursor: pointer; opacity: .76; transition: opacity .16s, transform .16s, background .16s; touch-action: manipulation; }
+.taunt-button { position: absolute; z-index: 4; right: 16px; bottom: 15px; padding: 9px 13px; border: 1px solid rgba(255,255,255,.65); border-radius: 6px; background: rgba(21, 46, 61, .8); color: #fff4d7; font-size: 12px; font-weight: 700; cursor: pointer; opacity: .76; transition: opacity .16s, transform .16s, background .16s; touch-action: none; user-select: none; }
 .taunt-button:hover { opacity: 1; background: #cf514b; transform: rotate(-2deg) scale(1.03); }
-.taunt-button span { color: #ffd467; }
+.taunt-button span { margin-left: 3px; color: #ffd467; font-size: 9px; }
+.taunt-button.is-pressed { opacity: 1; background: #d7443e; box-shadow: 0 0 0 3px rgba(255, 212, 103, .32); transform: scale(1.06); }
+.dive-quicktime { position: absolute; z-index: 5; top: 52%; left: 50%; display: grid; justify-items: center; gap: 9px; transform: translate(-50%, -50%); padding: 10px 13px; border: 1px solid rgba(255,255,255,.65); border-radius: 9px; background: rgba(14, 37, 54, .82); box-shadow: 0 8px 26px rgba(0,0,0,.24); }
+.dive-quicktime-status { margin: 0; color: #fff4d7; font-size: 11px; font-weight: 900; text-shadow: 0 1px 3px #162b3c; white-space: nowrap; }
+.dive-quicktime-status b { color: var(--gold); font-variant-numeric: tabular-nums; }
+.dive-quicktime-buttons { display: flex; gap: 8px; }
+.dive-quicktime-buttons button { width: 48px; height: 48px; border: 1px solid rgba(255,255,255,.72); border-radius: 8px; background: #314c62; color: #fff; font-size: 18px; font-weight: 900; box-shadow: 0 3px 0 #182f43; cursor: pointer; touch-action: manipulation; }
+.dive-quicktime-buttons button.is-lit { border-color: #fff1a4; background: #ffb93d; color: #34251b; box-shadow: 0 0 18px 5px rgba(255, 210, 78, .8), 0 3px 0 #9e6528; animation: quicktime-glow .42s infinite alternate; }
+.dive-quicktime-buttons button.is-miss { border-color: #ff8a7b; background: #a63b45; transform: translateY(3px); box-shadow: none; }
 .tap-hint { position: absolute; z-index: 2; right: 50%; bottom: 17px; transform: translateX(50%); color: #fff1ca; text-shadow: 0 2px 4px #143b4a; font-size: 12px; font-weight: 900; animation: pulse 1s infinite alternate; pointer-events: none; white-space: nowrap; }
 .animation-skip { position: absolute; z-index: 4; right: 13px; bottom: 13px; padding: 8px 11px; border: 1px solid rgba(255,255,255,.62); border-radius: 6px; background: rgba(14,32,49,.76); color: #fff3cc; font-size: 10px; font-weight: 800; cursor: pointer; touch-action: manipulation; }
 .result-card { padding-top: 21px; padding-bottom: 22px; }
@@ -87,6 +95,7 @@ canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; 
 .footnote { display: flex; justify-content: space-between; padding: 11px 3px 0; color: #7795a5; font-size: 10px; }
 .sound-toggle { padding: 0 5px; border: 0; background: transparent; color: #b7d1d6; font-size: 10px; text-decoration: underline; cursor: pointer; }
 @keyframes pulse { from { opacity: .65; } to { opacity: 1; } }
+@keyframes quicktime-glow { from { filter: brightness(.92); } to { filter: brightness(1.18); } }
 
 @media (max-width: 600px) {
   .game-shell { padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom)); }
@@ -107,6 +116,10 @@ canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; 
   .title-card .fine-print { display: none; }
   .fine-print { margin-top: 8px; }
   .taunt-button { right: 9px; bottom: 9px; padding: 8px 10px; font-size: 11px; }
+  .dive-quicktime { gap: 7px; padding: 8px 9px; }
+  .dive-quicktime-status { font-size: 9px; }
+  .dive-quicktime-buttons { gap: 6px; }
+  .dive-quicktime-buttons button { width: 42px; height: 42px; font-size: 16px; }
   .tap-hint { bottom: 11px; }
   .result-card { padding: 10px 12px; }
   .result-card .result-kicker { margin-bottom: 2px; font-size: 8px; }

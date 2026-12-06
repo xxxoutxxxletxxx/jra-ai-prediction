@@ -1,9 +1,9 @@
 import {
-  DIVE_STYLES, TAUNTS, calculateArtScore,
+  DIVE_STYLES, HOLD_TAUNTS, calculateArtScore,
   pickDiveStyle, scoreStop
-} from './engine.js?v=stages-6';
-import { loadBest, saveBest } from './storage.js?v=stages-6';
-import { getStage, STAGE_ALERT_LINES, STAGE_DIALOGUES } from './stages.js?v=stages-6';
+} from './engine.js?v=score-taunt-8';
+import { loadBest, saveBest } from './storage.js?v=score-taunt-8';
+import { getStage, STAGE_ALERT_LINES, STAGE_DIALOGUES } from './stages.js?v=score-taunt-8';
 
 const canvas = document.querySelector('#game-canvas');
 const ctx = canvas.getContext('2d');
@@ -23,12 +23,18 @@ const titleReturnButton = document.querySelector('#title-return-button');
 const stageNumber = document.querySelector('#stage-number');
 const stageName = document.querySelector('#stage-name');
 const stageOptions = document.querySelectorAll('.stage-option');
+const diveQuickTime = document.querySelector('#dive-quicktime');
+const diveQuickTimeTimer = document.querySelector('#dive-quicktime-timer');
+const diveQuickTimeHits = document.querySelector('#dive-quicktime-hits');
+const diveQuickTimeButtons = [...document.querySelectorAll('[data-dive-button]')];
 
 const GAME = Object.freeze({ width: 960, speed: 142, safeTime: 19, minTime: 17 });
 const state = {
-  mode: 'title', lastFrame: 0, elapsed: 0, duration: 19, conversation: [],
+  mode: 'title', lastFrame: 0, elapsed: 0, walkElapsed: 0, duration: 19, conversation: [],
   conversationIndex: -1, nextLineAt: 0, currentLine: null, taunts: 0,
-  lastTauntBeat: -1, tauntText: '', tauntUntil: 0, stopRemaining: 0,
+  tauntHoldActive: false, tauntQualifiedSeconds: 0, tauntLine: null, nextTauntLineAt: 0,
+  stopRemaining: 0, divePresses: 0, diveQuickTimeActive: false,
+  diveQuickTimeEndsAt: 0, diveLitButton: -1,
   diveStyle: 0, special: false, best: loadBest(), resultScore: 0,
   alertIndex: -1, nextAlertAt: 0, audio: null, soundOn: false,
   stageId: 'dike', stageQuality: 0, stageAssessment: '', gullCount: 0
@@ -82,6 +88,7 @@ function startGame(stageId = state.stageId) {
   updateStageHeader();
   state.mode = 'playing';
   state.elapsed = 0;
+  state.walkElapsed = 0;
   state.duration = GAME.minTime + Math.random() * (GAME.safeTime - GAME.minTime);
   const conversations = STAGE_DIALOGUES[state.stageId];
   state.conversation = conversations[Math.floor(Math.random() * conversations.length)];
@@ -89,10 +96,15 @@ function startGame(stageId = state.stageId) {
   state.nextLineAt = 0.35;
   state.currentLine = null;
   state.taunts = 0;
-  state.lastTauntBeat = -1;
-  state.tauntText = '';
-  state.tauntUntil = 0;
+  state.tauntHoldActive = false;
+  state.tauntQualifiedSeconds = 0;
+  state.tauntLine = null;
+  state.nextTauntLineAt = 0;
   state.stopRemaining = 0;
+  state.divePresses = 0;
+  finishDiveQuickTime();
+  tauntButton.classList.remove('is-pressed');
+  tauntButton.querySelector('span').textContent = '長押し';
   state.diveStyle = pickDiveStyle();
   state.special = false;
   state.stageQuality = 0;
@@ -116,6 +128,8 @@ function startGame(stageId = state.stageId) {
 }
 
 function showResult(score, grade, remaining, isDive = false) {
+  stopTaunting();
+  finishDiveQuickTime();
   state.resultScore = score;
   state.mode = 'result';
   tapHint.classList.add('hidden');
@@ -149,10 +163,13 @@ function showResult(score, grade, remaining, isDive = false) {
 }
 
 function returnToTitle() {
+  stopTaunting();
+  finishDiveQuickTime();
   state.mode = 'title';
   state.elapsed = 0;
+  state.walkElapsed = 0;
   state.currentLine = null;
-  state.tauntText = '';
+  state.tauntLine = null;
   state.artResult = null;
   state.pendingResult = null;
   state.stopRemaining = 0;
@@ -170,9 +187,10 @@ function returnToTitle() {
 
 function stopDaigo() {
   if (state.mode !== 'playing') return;
-  const remaining = state.duration - state.elapsed;
+  const remaining = state.duration - state.walkElapsed;
   if (remaining <= 0) return;
-  const result = scoreStop(remaining);
+  stopTaunting();
+  const result = scoreStop(remaining, state.tauntQualifiedSeconds);
   prepareStageAssessment();
   if (state.stageId === 'beach') {
     state.gullCount = 0;
@@ -189,21 +207,83 @@ function stopDaigo() {
   state.pendingResult = result;
 }
 
-function taunt() {
-  if (state.mode !== 'playing' || state.elapsed > state.duration - 0.3) return;
-  const beat = Math.floor(state.elapsed / 2.25);
-  const timed = state.elapsed - beat * 2.25;
-  if (beat === state.lastTauntBeat || timed < 0.58 || timed > 1.42) {
-    state.tauntText = '……今のは、ただの風。';
-    state.tauntUntil = state.elapsed + 1.15;
-    playTone(190, 0.07);
+function speakTaunt() {
+  state.tauntLine = HOLD_TAUNTS[Math.floor(Math.random() * HOLD_TAUNTS.length)];
+  state.taunts = Math.min(state.taunts + 1, 100);
+  state.nextTauntLineAt = state.elapsed + 1.05;
+  playTone(state.tauntLine[0] === 'ペリー' ? 740 : 520, 0.08);
+}
+
+function startTaunting() {
+  if (state.mode !== 'playing' || state.tauntHoldActive
+    || state.duration - state.walkElapsed <= 0.3) return;
+  state.tauntHoldActive = true;
+  tauntButton.classList.add('is-pressed');
+  tauntButton.querySelector('span').textContent = '×2';
+  speakTaunt();
+}
+
+function stopTaunting() {
+  if (!state.tauntHoldActive) return;
+  state.tauntHoldActive = false;
+  state.tauntLine = null;
+  tauntButton.classList.remove('is-pressed');
+  tauntButton.querySelector('span').textContent = '長押し';
+}
+
+function startDiveQuickTime(now) {
+  state.divePresses = 0;
+  state.diveQuickTimeActive = true;
+  state.diveQuickTimeEndsAt = now + 3500;
+  state.diveLitButton = Math.floor(Math.random() * diveQuickTimeButtons.length);
+  diveQuickTimeHits.textContent = '成功 0回';
+  diveQuickTime.classList.remove('hidden');
+  updateDiveQuickTime(now);
+  updateDiveButtonLights();
+}
+
+function finishDiveQuickTime() {
+  state.diveQuickTimeActive = false;
+  state.diveLitButton = -1;
+  diveQuickTime.classList.add('hidden');
+  if (state.mode === 'diving') skipButton.classList.remove('hidden');
+  diveQuickTimeButtons.forEach((button) => {
+    button.classList.remove('is-lit', 'is-miss');
+    button.setAttribute('aria-pressed', 'false');
+  });
+}
+
+function updateDiveQuickTime(now) {
+  if (!state.diveQuickTimeActive) return;
+  const secondsLeft = Math.max(0, (state.diveQuickTimeEndsAt - now) / 1000);
+  diveQuickTimeTimer.textContent = secondsLeft.toFixed(1);
+}
+
+function updateDiveButtonLights() {
+  diveQuickTimeButtons.forEach((button, index) => {
+    const lit = index === state.diveLitButton;
+    button.classList.toggle('is-lit', lit);
+    button.setAttribute('aria-pressed', String(lit));
+  });
+}
+
+function pressDiveButton(index, event) {
+  event.stopPropagation();
+  if (!state.diveQuickTimeActive || state.mode !== 'diving'
+    || performance.now() >= state.diveQuickTimeEndsAt) return;
+  if (index !== state.diveLitButton) {
+    const button = diveQuickTimeButtons[index];
+    button.classList.add('is-miss');
+    window.setTimeout(() => button.classList.remove('is-miss'), 180);
+    playTone(180, 0.06);
     return;
   }
-  state.lastTauntBeat = beat;
-  state.taunts = Math.min(state.taunts + 1, 4);
-  state.tauntText = TAUNTS[Math.floor(Math.random() * TAUNTS.length)];
-  state.tauntUntil = state.elapsed + 2.1;
-  playTone(740, 0.08);
+  state.divePresses += 1;
+  diveQuickTimeHits.textContent = `成功 ${state.divePresses}回`;
+  const next = Math.floor(Math.random() * (diveQuickTimeButtons.length - 1));
+  state.diveLitButton = next >= index ? next + 1 : next;
+  updateDiveButtonLights();
+  playTone(520 + Math.min(state.divePresses, 12) * 25, 0.07, 'triangle');
 }
 
 function calculateCurrentArt() {
@@ -211,10 +291,12 @@ function calculateCurrentArt() {
   return calculateArtScore({
     conversationProgress: state.conversationIndex + 1,
     tauntCount: state.taunts,
+    tauntSeconds: state.tauntQualifiedSeconds,
     retortSync,
     diveStyle: state.diveStyle,
     special: state.special,
-    stageQuality: state.stageId === 'dike' ? null : state.stageQuality
+    stageQuality: state.stageId === 'dike' ? null : state.stageQuality,
+    divePresses: state.divePresses
   });
 }
 
@@ -280,6 +362,7 @@ function endDive() {
 
 function finishDive() {
   if (state.mode !== 'diving') return;
+  finishDiveQuickTime();
   state.mode = 'scoring-art';
   endDive();
 }
@@ -590,7 +673,7 @@ function pixel(x, y, width, height, color) {
   ctx.fillRect(Math.round(x), Math.round(y), width, height);
 }
 
-const SPRITE_PIXEL_SIZE = 2.5;
+const SPRITE_PIXEL_SIZE = 5;
 
 function finePixel(x, y, width, height, color) {
   const snap = (value) => Math.round(value * 4) / 4;
@@ -1043,7 +1126,7 @@ function render(time) {
   const elapsed = state.mode === 'playing' || state.mode === 'stopping'
     ? state.elapsed
     : state.mode === 'title' ? 0 : state.elapsed;
-  const walkProgress = Math.min(1, elapsed / state.duration);
+  const walkProgress = Math.min(1, state.walkElapsed / state.duration);
   if (state.stageId === 'dike') drawBackground(w, h, elapsed, walkProgress);
   else if (state.stageId === 'harbor') drawHarborBackground(w, h, elapsed, walkProgress);
   else if (state.stageId === 'beach') drawBeachBackground(w, h, elapsed, walkProgress);
@@ -1060,7 +1143,7 @@ function render(time) {
     ground = h * (0.78 - walkProgress * 0.18);
     baseX = w * (0.29 + walkProgress * 0.12);
   }
-  const panic = state.mode === 'playing' ? Math.max(0, 1 - (state.duration - elapsed) / 5) : 0;
+  const panic = state.mode === 'playing' ? Math.max(0, 1 - (state.duration - state.walkElapsed) / 5) : 0;
   const diveProgress = state.mode === 'diving'
     ? Math.max(0, Math.min(1, (time * 1000 - state.diveStarted) / stage.finaleDuration))
     : 0;
@@ -1092,19 +1175,19 @@ function render(time) {
       drawBeachWalkWater(w, h, pentaX, ground, walkProgress, time);
     }
 
-    if (state.currentLine && state.mode === 'playing') {
+    const activeLine = state.tauntHoldActive ? state.tauntLine : state.currentLine;
+    if (activeLine && state.mode === 'playing') {
       const speakerX = {
         'ペン太': pentaX,
         'トキ助': tokisukeX,
         'ペリー': perryX
-      }[state.currentLine[0]] ?? tokisukeX;
-      drawSpeech(speakerX, ground - 63, state.currentLine[0], state.currentLine[1], w, h);
+      }[activeLine[0]] ?? tokisukeX;
+      drawSpeech(speakerX, ground - 63, activeLine[0], activeLine[1], w, h);
     }
-    if (state.tauntText && state.elapsed < state.tauntUntil && state.mode === 'playing') drawCaption(w, h, state.tauntText);
   }
 
-  if (state.mode === 'playing' && state.duration - elapsed <= 5 && state.duration - elapsed > 0) {
-    const remaining = state.duration - elapsed;
+  if (state.mode === 'playing' && state.duration - state.walkElapsed <= 5 && state.duration - state.walkElapsed > 0) {
+    const remaining = state.duration - state.walkElapsed;
     drawCaption(w, h, '止めろ！！', true);
     if (remaining <= 1.4) {
       ctx.fillStyle = '#c94038';
@@ -1147,14 +1230,22 @@ function tick(now) {
   state.lastFrame = now;
   if (state.mode === 'playing') {
     const alertLines = STAGE_ALERT_LINES[state.stageId];
+    const previousElapsed = state.elapsed;
     state.elapsed += delta;
-    if (state.elapsed >= state.nextLineAt && state.elapsed < state.duration - 5) {
+    const movementRate = state.tauntHoldActive ? 2 : 1;
+    state.walkElapsed += delta * movementRate;
+    if (state.tauntHoldActive) {
+      state.tauntQualifiedSeconds += Math.max(0, state.elapsed - Math.max(previousElapsed, 2));
+      if (state.elapsed >= state.nextTauntLineAt) speakTaunt();
+    }
+    const remaining = state.duration - state.walkElapsed;
+    if (state.elapsed >= state.nextLineAt && remaining > 5) {
       state.conversationIndex += 1;
       state.currentLine = state.conversation[state.conversationIndex % state.conversation.length];
       state.nextLineAt += 1.58 + Math.random() * 0.36;
       if (state.currentLine[0] === 'トキ助') playTone(380, 0.045);
     }
-    if (state.elapsed >= state.duration - 5 && !state.warningPlayed) {
+    if (remaining <= 5 && remaining > 0 && !state.warningPlayed) {
       state.warningPlayed = true;
       state.alertIndex = 0;
       state.currentLine = alertLines[state.alertIndex];
@@ -1162,30 +1253,35 @@ function tick(now) {
       phaseLabel.textContent = '異変に気付いた';
       playTone(600, 0.08);
     } else if (state.warningPlayed && state.alertIndex < alertLines.length - 1
-      && state.elapsed >= state.nextAlertAt && state.duration - state.elapsed > 0.7) {
+      && state.elapsed >= state.nextAlertAt && remaining > 0.7) {
       state.alertIndex += 1;
       state.currentLine = alertLines[state.alertIndex];
       state.nextAlertAt += 0.8;
       if (state.currentLine[0] === 'トキ助') playTone(430, 0.06);
     }
-    if (state.duration - state.elapsed <= 5 && state.duration - state.elapsed > 0) {
+    if (remaining <= 5 && remaining > 0) {
       tapHint.classList.remove('hidden');
     }
-    if (state.elapsed >= state.duration) {
+    if (state.walkElapsed >= state.duration) {
+      stopTaunting();
       state.mode = 'diving';
       state.diveStarted = now;
       state.special = state.taunts >= 2 || state.conversationIndex >= 4;
       prepareStageAssessment();
-      state.artResult = calculateCurrentArt();
       phaseLabel.textContent = 'まさかの展開';
       tapHint.classList.add('hidden');
-      skipButton.classList.remove('hidden');
+      skipButton.classList.add('hidden');
       titleReturnButton.classList.remove('hidden');
       tauntButton.classList.add('hidden');
       state.currentLine = STAGE_ALERT_LINES[state.stageId][Math.max(0, state.alertIndex)];
+      startDiveQuickTime(now);
       playTone(state.diveStyle === 4 ? 880 : 140, 0.55, state.diveStyle === 4 ? 'triangle' : 'sawtooth', 0.035);
     }
-  } else if (state.mode === 'stopping' && now >= state.stopEnd) {
+  } else if (state.mode === 'diving' && state.diveQuickTimeActive) {
+    if (now >= state.diveQuickTimeEndsAt) finishDiveQuickTime();
+    else updateDiveQuickTime(now);
+  }
+  if (state.mode === 'stopping' && now >= state.stopEnd) {
     showResult(state.pendingResult.score, state.pendingResult.grade, state.stopRemaining);
   } else if (state.mode === 'diving' && now - state.diveStarted >= getStage(state.stageId).finaleDuration) {
     finishDive();
@@ -1208,9 +1304,26 @@ stageOptions.forEach((button) => {
 startButton.addEventListener('click', () => startGame());
 skipButton.addEventListener('click', finishDive);
 titleReturnButton.addEventListener('click', returnToTitle);
-tauntButton.addEventListener('click', (event) => {
+tauntButton.addEventListener('pointerdown', (event) => {
+  event.preventDefault();
   event.stopPropagation();
-  taunt();
+  startTaunting();
+});
+tauntButton.addEventListener('keydown', (event) => {
+  if ((event.code === 'Space' || event.code === 'Enter') && !event.repeat) {
+    event.preventDefault();
+    event.stopPropagation();
+    startTaunting();
+  }
+});
+window.addEventListener('pointerup', stopTaunting);
+window.addEventListener('pointercancel', stopTaunting);
+window.addEventListener('keyup', (event) => {
+  if (event.code === 'Space' || event.code === 'Enter') stopTaunting();
+});
+window.addEventListener('blur', stopTaunting);
+diveQuickTimeButtons.forEach((button, index) => {
+  button.addEventListener('click', (event) => pressDiveButton(index, event));
 });
 canvas.addEventListener('pointerdown', (event) => {
   event.preventDefault();
@@ -1218,8 +1331,9 @@ canvas.addEventListener('pointerdown', (event) => {
 });
 window.addEventListener('keydown', (event) => {
   if (event.code === 'Space' && !event.repeat) {
+    if (tauntButton.contains(event.target) || diveQuickTime.contains(event.target)) return;
     event.preventDefault();
-    if (state.mode === 'diving') finishDive();
+    if (state.mode === 'diving' && !state.diveQuickTimeActive) finishDive();
     else stopDaigo();
   }
 });

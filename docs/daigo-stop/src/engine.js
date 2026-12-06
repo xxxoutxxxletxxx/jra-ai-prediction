@@ -11,10 +11,14 @@ export const CONVERSATIONS = [
   [['トキ助', '家の電球、LEDにしたんよ'], ['ペン太', '家じゅう光っとる？'], ['トキ助', '一個だけや'], ['ペン太', 'そこだけ未来やな'], ['トキ助', '他もそのうち変えるわ'], ['ペリー', '明るいとごはんも見やすいで']]
 ];
 
-export const TAUNTS = [
-  'まさか行かんよな？', '今日は普通のロケやからな', '絶対に何も起きません',
-  '※この先は海です', 'ここまで極めて順調', '本人はいたって冷静',
-  'スタッフも異変に気付いていない'
+export const HOLD_TAUNTS = [
+  ['トキ助', '止める気あるんか？'],
+  ['ペリー', 'そのまま行く気なん？'],
+  ['トキ助', '押すなら今やで！'],
+  ['ペリー', '見送ってええんかい！'],
+  ['トキ助', 'なんで煽ったら速なるん！'],
+  ['ペリー', 'まだ間に合う、たぶん！'],
+  ['トキ助', 'そのボタン離したら止まるんか？']
 ];
 
 export const DIVE_STYLES = [
@@ -23,32 +27,47 @@ export const DIVE_STYLES = [
   'カモメが驚いて飛び立つ', '謎の審査員が採点開始'
 ];
 
-export function scoreStop(secondsRemaining) {
+export function scoreStop(secondsRemaining, tauntSeconds = 0) {
   if (secondsRemaining <= 0) return { score: 0, grade: '落ちたがな！', success: false };
-  if (secondsRemaining < 0.05) return { score: 10000, grade: '神ストップ', success: true };
-  if (secondsRemaining < 0.2) return { score: 5000, grade: 'ギリギリやないか！', success: true };
-  if (secondsRemaining < 0.5) return { score: 3000, grade: 'ええタイミング', success: true };
-  if (secondsRemaining < 1) return { score: 1500, grade: 'まあまあ', success: true };
-  if (secondsRemaining < 2) return { score: 500, grade: '普通', success: true };
-  return { score: 100, grade: '早すぎるわ！', success: true };
+  const remaining = Math.min(2, secondsRemaining);
+  const timingProgress = Math.max(0, Math.min(1, (2 - remaining) / 1.95));
+  const timingScore = Math.round(100 * (100 ** timingProgress));
+  const tauntProgress = Math.max(0, Math.min(10, tauntSeconds));
+  const tauntBonus = Math.round(10 * (2 ** tauntProgress - 1));
+  const score = Math.min(10000, timingScore + tauntBonus);
+  const grade = secondsRemaining < 0.05 ? '神ストップ'
+    : secondsRemaining < 0.2 ? 'ギリギリやないか！'
+      : secondsRemaining < 0.5 ? 'ええタイミング'
+        : secondsRemaining < 1 ? 'まあまあ'
+          : secondsRemaining < 2 ? '普通'
+            : '早すぎるわ！';
+  return { score, grade, success: true };
 }
 
-export function calculateArtScore({ conversationProgress = 0, tauntCount = 0, retortSync = false, diveStyle = 0, special = false, stageQuality = null } = {}) {
+export function calculateArtScore({ conversationProgress = 0, tauntCount = 0, tauntSeconds = 0, retortSync = false, diveStyle = 0, special = false, stageQuality = null, divePresses = 0 } = {}) {
   const clamp = (value, max) => Math.max(0, Math.min(max, Math.round(value)));
   const natural = 1800 + clamp(conversationProgress * 5, 50);
   const retort = 1800 + (retortSync ? 50 : 0);
-  const taunt = clamp(tauntCount * 25, 100);
+  const tauntProgress = Math.max(0, Math.min(10, tauntSeconds));
+  const taunt = Math.min(4000, clamp(tauntCount * 25, 100) + Math.round(20 * (2 ** tauntProgress - 1)));
   const diveQuality = stageQuality === null ? diveStyle % 4 : clamp(stageQuality, 3);
   const dive = 1800 + diveQuality * 10;
   const surprise = 1000 + (special ? 20 : 0);
   const specialBonus = 3700 + (special ? 50 : 0);
+  const baseTotal = natural + retort + taunt + dive + surprise + specialBonus;
+  const presses = Math.max(0, Math.min(10, Math.floor(divePresses)));
+  const buttonBonus = Math.min(
+    Math.round(9600 * ((2 ** presses - 1) / (2 ** 10 - 1))),
+    Math.max(0, 20000 - baseTotal)
+  );
   const categories = [
     { label: '自然な会話からの落差', score: natural, max: 3000 },
     { label: 'トキ助のツッコミとの同期', score: retort, max: 3000 },
     { label: '煽り演出', score: taunt, max: 4000 },
     { label: '飛び込みアニメーション', score: dive, max: 3000 },
     { label: '不意打ち演出', score: surprise, max: 2000 },
-    { label: '特殊演出ボーナス', score: specialBonus, max: 5000 }
+    { label: '特殊演出ボーナス', score: specialBonus, max: 5000 },
+    { label: '光るボタンの芸術点', score: buttonBonus, max: 9600 }
   ];
   const total = categories.reduce((sum, item) => sum + item.score, 0);
   return { total, categories, highest: total >= 10400 };

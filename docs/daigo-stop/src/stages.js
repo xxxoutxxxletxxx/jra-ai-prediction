@@ -1,7 +1,7 @@
-import { CONVERSATIONS } from './engine.js?v=stages-6';
+import { CONVERSATIONS } from './engine.js?v=score-taunt-8';
 
 export const STAGES = [
-  { id: 'dike', number: '01', name: '堤防', assessment: null, finaleDuration: 1800 },
+  { id: 'dike', number: '01', name: '堤防', assessment: null, finaleDuration: 3500 },
   { id: 'harbor', number: '02', name: '漁港', assessment: '魚とのシンクロ率', finaleDuration: 6500 },
   { id: 'beach', number: '03', name: '砂浜', assessment: 'ウミネコの救出参加数', finaleDuration: 6900 },
   { id: 'lighthouse', number: '04', name: '灯台', assessment: '空中演出の華麗さ', finaleDuration: 7400 }
