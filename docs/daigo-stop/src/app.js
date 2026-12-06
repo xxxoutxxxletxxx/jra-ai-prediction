@@ -937,7 +937,7 @@ function drawCharacter(x, ground, kind, time, panic = 0, pose = 'walk', diveProg
 
   ctx.fillStyle = 'rgba(25, 48, 57, .2)';
   ctx.beginPath();
-  ctx.ellipse(x, ground - 1, 24, 4, 0, 0, Math.PI * 2);
+  ctx.ellipse(x + flightX, ground - 1, 24, 4, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.save();
   ctx.translate(x + flightX, anchorY);
@@ -1296,7 +1296,7 @@ function drawDikeFinale(w, h, time, progress) {
 
   if (progress >= 0.42) {
     const rescue = Math.min(1, (progress - 0.42) / 0.45);
-    const turtleX = edgeX + 24 - rescue * (portraitCanvas ? 29 : 58);
+    const turtleX = edgeX + 24 + rescue * (portraitCanvas ? 6 : 16);
     const turtleY = h * (1.02 - rescue * 0.3);
     const turtleScale = portraitCanvas
       ? grand ? 1.8 : 1.55
