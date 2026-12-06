@@ -8,6 +8,8 @@ import { getStage, STAGE_ALERT_LINES, STAGE_DIALOGUES } from './stages.js?v=audi
 const canvas = document.querySelector('#game-canvas');
 let ctx = canvas.getContext('2d');
 let portraitCanvas = false;
+let viewportScale = 1;
+let cameraZoom = 1;
 const frame = document.querySelector('.game-frame');
 const overlay = document.querySelector('#overlay');
 const titleCard = document.querySelector('#title-card');
@@ -29,7 +31,10 @@ const diveQuickTimeTimer = document.querySelector('#dive-quicktime-timer');
 const diveQuickTimeHits = document.querySelector('#dive-quicktime-hits');
 const diveQuickTimeButtons = [...document.querySelectorAll('[data-dive-button]')];
 
-const GAME = Object.freeze({ width: 960, speed: 142, safeTime: 19, minTime: 17 });
+const GAME = Object.freeze({
+  width: 960, walkSpeed: 2, tauntSpeedMultiplier: 2,
+  safeTime: 19, minTime: 17
+});
 const state = {
   mode: 'title', lastFrame: 0, elapsed: 0, walkElapsed: 0, duration: 19, conversation: [],
   introStarted: 0,
@@ -61,7 +66,8 @@ function dimensions() {
     canvas.width = width;
     canvas.height = height;
   }
-  ctx.setTransform(width / GAME.width, 0, 0, width / GAME.width, 0, 0);
+  viewportScale = width / GAME.width;
+  ctx.setTransform(viewportScale, 0, 0, viewportScale, 0, 0);
   const logicalHeight = height * GAME.width / width;
   portraitCanvas = logicalHeight > GAME.width;
   return { width: GAME.width, height: logicalHeight };
@@ -1174,6 +1180,8 @@ function drawSpeech(x, y, name, text, w, h) {
 
 function drawCaption(w, h, text, danger = false) {
   if (!text) return;
+  ctx.save();
+  if (cameraZoom > 1) ctx.setTransform(viewportScale, 0, 0, viewportScale, 0, 0);
   const boxW = Math.min(560, w - 42);
   const x = (w - boxW) / 2;
   const y = h * 0.12;
@@ -1189,6 +1197,7 @@ function drawCaption(w, h, text, danger = false) {
   ctx.textAlign = 'center';
   ctx.fillText(text, w / 2, y + 29);
   ctx.textAlign = 'left';
+  ctx.restore();
 }
 
 function drawFish(x, y, scale = 1, color = '#f3d16f') {
@@ -1487,6 +1496,7 @@ function prepareStageAssessment() {
 function render(time) {
   const { width: w, height: h } = dimensions();
   const stage = getStage(state.stageId);
+  cameraZoom = state.mode === 'title' || state.mode === 'intro' ? 1 : 1.4;
   const elapsed = state.mode === 'playing' || state.mode === 'stopping'
     ? state.elapsed
     : state.mode === 'title' ? 0 : state.elapsed;
@@ -1498,6 +1508,14 @@ function render(time) {
     drawLighthouseIntroCast(w, h, time, introProgress);
     drawCaption(w, h, introProgress < 0.65 ? '灯台のてっぺんへズーム！' : 'さあ、展望台ロケ開始');
     return;
+  }
+
+  ctx.save();
+  if (cameraZoom > 1) {
+    const focusY = h * (state.stageId === 'lighthouse' ? 0.25 : 0.73);
+    ctx.translate(w / 2, focusY);
+    ctx.scale(cameraZoom, cameraZoom);
+    ctx.translate(-w / 2, -focusY);
   }
 
   if (state.stageId === 'dike') drawBackground(w, h, elapsed, walkProgress);
@@ -1534,6 +1552,7 @@ function render(time) {
     tokisukeX -= 23;
   }
   const stageFinale = state.mode === 'diving' && state.stageId !== 'dike';
+  const characterTime = state.mode === 'playing' ? state.walkElapsed : time;
   if (stageFinale) {
     if (state.stageId === 'harbor') drawHarborFinale(w, h, time, diveProgress);
     else if (state.stageId === 'beach') drawBeachFinale(w, h, time, diveProgress);
@@ -1542,9 +1561,9 @@ function render(time) {
     if (state.mode === 'diving' && diveProgress > 0.06) pentaPose = 'fall';
     if (state.mode === 'diving') drawDiveSplash(w, h, edgeX, diveProgress);
     const reaction = state.mode === 'diving' ? 1 : panic;
-    drawCharacter(perryX, ground, 'perry', time, reaction * 0.8);
-    drawCharacter(tokisukeX, ground, 'tokisuke', time, reaction, tokisukePose);
-    drawCharacter(characterPentaX, ground, 'penta', time, 0, pentaPose, diveProgress);
+    drawCharacter(perryX, ground, 'perry', characterTime, reaction * 0.8);
+    drawCharacter(tokisukeX, ground, 'tokisuke', characterTime, reaction, tokisukePose);
+    drawCharacter(characterPentaX, ground, 'penta', characterTime, 0, pentaPose, diveProgress);
     if (state.stageId === 'beach' && state.mode !== 'diving') {
       const shoreX = w * 1.12 - walkProgress * w * 0.64;
       drawBeachWalkWater(w, h, characterPentaX, ground, walkProgress, time, shoreX);
@@ -1560,6 +1579,8 @@ function render(time) {
       drawSpeech(speakerX, ground - 63, activeLine[0], activeLine[1], w, h);
     }
   }
+
+  ctx.restore();
 
   if (state.mode === 'playing' && state.duration - state.walkElapsed <= 5 && state.duration - state.walkElapsed > 0) {
     const remaining = state.duration - state.walkElapsed;
@@ -1613,7 +1634,8 @@ function tick(now) {
     const alertLines = STAGE_ALERT_LINES[state.stageId];
     const previousElapsed = state.elapsed;
     state.elapsed += delta;
-    const movementRate = state.tauntHoldActive ? 2 : 1;
+    const movementRate = GAME.walkSpeed
+      * (state.tauntHoldActive ? GAME.tauntSpeedMultiplier : 1);
     state.walkElapsed += delta * movementRate;
     if (state.tauntHoldActive) {
       state.tauntQualifiedSeconds += Math.max(0, state.elapsed - Math.max(previousElapsed, 2));
