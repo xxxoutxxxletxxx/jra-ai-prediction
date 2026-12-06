@@ -1,9 +1,9 @@
 import {
   DIVE_STYLES, TAUNTS, calculateArtScore,
   pickDiveStyle, scoreStop
-} from './engine.js';
-import { loadBest, saveBest } from './storage.js';
-import { getStage, STAGE_ALERT_LINES, STAGE_DIALOGUES } from './stages.js';
+} from './engine.js?v=stages-4';
+import { loadBest, saveBest } from './storage.js?v=stages-4';
+import { getStage, STAGE_ALERT_LINES, STAGE_DIALOGUES } from './stages.js?v=stages-4';
 
 const canvas = document.querySelector('#game-canvas');
 const ctx = canvas.getContext('2d');
