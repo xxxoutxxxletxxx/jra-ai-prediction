@@ -7,6 +7,7 @@ import { getStage, STAGE_ALERT_LINES, STAGE_DIALOGUES } from './stages.js?v=audi
 
 const canvas = document.querySelector('#game-canvas');
 let ctx = canvas.getContext('2d');
+let portraitCanvas = false;
 const frame = document.querySelector('.game-frame');
 const overlay = document.querySelector('#overlay');
 const titleCard = document.querySelector('#title-card');
@@ -61,7 +62,9 @@ function dimensions() {
     canvas.height = height;
   }
   ctx.setTransform(width / GAME.width, 0, 0, width / GAME.width, 0, 0);
-  return { width: GAME.width, height: height * GAME.width / width };
+  const logicalHeight = height * GAME.width / width;
+  portraitCanvas = logicalHeight > GAME.width;
+  return { width: GAME.width, height: logicalHeight };
 }
 
 function getAudioContext() {
@@ -954,8 +957,7 @@ function drawFineBlock(x, y, width, height, palette) {
   const cellHeight = height / rows;
   for (let row = 0; row < rows; row++) {
     for (let column = 0; column < columns; column++) {
-      const color = row === 0 ? palette[1]
-        : row === rows - 1 || column === 0 ? palette[2]
+      const color = row === rows - 1 || column === 0 ? palette[2]
           : palette[0];
       finePixel(x + column * cellWidth, y + row * cellHeight, cellWidth, cellHeight, color);
     }
@@ -973,10 +975,9 @@ function drawFineOval(x, y, width, height, palette) {
       const dx = (column + 0.5 - columns / 2) / (columns / 2);
       const radius = dx * dx + dy * dy;
       if (radius > 1.08) continue;
-      const color = radius > 0.78 ? palette[3]
-        : dy < -0.38 && dx < 0.2 ? palette[1]
-          : dy > 0.48 ? palette[2]
-            : palette[0];
+      const color = radius > 0.84 ? palette[2]
+        : dy > 0.55 ? palette[3]
+          : palette[0];
       finePixel(x + column * cellWidth, y + row * cellHeight, cellWidth, cellHeight, color);
     }
   }
@@ -1007,46 +1008,47 @@ function drawCharacter(x, ground, kind, time, panic = 0, pose = 'walk', diveProg
   ctx.save();
   ctx.translate(x + flightX, anchorY);
   ctx.rotate(rotation);
+  if (portraitCanvas) ctx.scale(1.12, 1.12);
 
   if (kind === 'penta') {
-    drawFineBlock(-14, 20 + Math.max(0, footLift), 12, 6, ['#f5ca58', '#ffe28a', '#d99d37']);
-    drawFineBlock(3, 20 + Math.max(0, -footLift), 12, 6, ['#f5ca58', '#ffe28a', '#d99d37']);
-    drawFineOval(-25, -5 - moodWingLift + Math.round(step * 5), 10, 19, ['#34415f', '#566681', '#29344d', '#202c45']);
-    drawFineOval(15, -5 - moodWingLift - Math.round(step * 5), 10, 19, ['#34415f', '#566681', '#29344d', '#202c45']);
-    drawFineOval(-19, -10, 38, 31, ['#34415f', '#566681', '#29344d', '#202c45']);
-    drawFineOval(-15, -30, 30, 25, ['#34415f', '#566681', '#29344d', '#202c45']);
-    drawFineOval(-13, -8, 26, 27, ['#fff8e9', '#fffdf5', '#eee8d8', '#e3ddcf']);
-    drawFineOval(-14, -24, 28, 17, ['#fff8e9', '#fffdf5', '#eee8d8', '#e3ddcf']);
-    p(-11, -18, 8, 11, '#1d2b49');
-    p(3, -18, 8, 11, '#1d2b49');
-    p(-9, -16, 3, 5, '#fff');
-    p(5, -16, 3, 5, '#fff');
-    p(-7, -13, 3, 4, '#6385c7');
-    p(7, -13, 3, 4, '#6385c7');
-    p(-2, -5, 7, 5, '#f5c64c');
-    drawFineBlock(-21, -3, 42, 7, ['#65779d', '#8795b4', '#485878']);
-    drawFineBlock(-3, 2, 9, 10, ['#65779d', '#8795b4', '#485878']);
-    drawFineBlock(3, 8, 6, 5, ['#8292b5', '#a4b0ca', '#65779d']);
+    drawFineBlock(-14, 20 + Math.max(0, footLift), 12, 6, ['#e7bf69', '#e9c777', '#c49e50']);
+    drawFineBlock(3, 20 + Math.max(0, -footLift), 12, 6, ['#e7bf69', '#e9c777', '#c49e50']);
+    drawFineOval(-25, -5 - moodWingLift + Math.round(step * 5), 10, 19, ['#71819a', '#7989a1', '#5a6c85', '#53647a']);
+    drawFineOval(15, -5 - moodWingLift - Math.round(step * 5), 10, 19, ['#71819a', '#7989a1', '#5a6c85', '#53647a']);
+    drawFineOval(-19, -10, 38, 31, ['#71819a', '#7989a1', '#5a6c85', '#53647a']);
+    drawFineOval(-15, -30, 30, 25, ['#71819a', '#7989a1', '#5a6c85', '#53647a']);
+    drawFineOval(-13, -8, 26, 27, ['#f2ede1', '#f4f0e7', '#dfd9cd', '#d8d1c5']);
+    drawFineOval(-14, -24, 28, 17, ['#f2ede1', '#f4f0e7', '#dfd9cd', '#d8d1c5']);
+    drawFineOval(-11, -17, 7, 9, ['#344052', '#344052', '#283345', '#283345']);
+    drawFineOval(4, -17, 7, 9, ['#344052', '#344052', '#283345', '#283345']);
+    finePixel(-9, -15, 2, 2, '#fffaf0');
+    finePixel(6, -15, 2, 2, '#fffaf0');
+    finePixel(-15, -8, 3, 2, '#e7aaa4');
+    finePixel(11, -8, 3, 2, '#e7aaa4');
+    p(-2, -5, 7, 5, '#e5b85e');
+    drawFineBlock(-21, -3, 42, 7, ['#6c7d98', '#7888a1', '#586b85']);
+    drawFineBlock(-3, 2, 9, 10, ['#6c7d98', '#7888a1', '#586b85']);
+    drawFineBlock(3, 8, 6, 5, ['#7a8aa0', '#8694a7', '#65758d']);
   } else if (kind === 'tokisuke') {
     const wingLift = Math.round(panic * 10) + moodWingLift;
-    drawFineBlock(-13, 20 + Math.max(0, footLift), 11, 6, ['#f3bd51', '#ffe184', '#d99937']);
-    drawFineBlock(3, 20 + Math.max(0, -footLift), 11, 6, ['#f3bd51', '#ffe184', '#d99937']);
-    drawFineOval(-23, -5 - wingLift + Math.round(step * 5), 10, 17, ['#fff8ed', '#fffdf7', '#eee7db', '#ded8cf']);
-    drawFineOval(14, -5 - wingLift - Math.round(step * 5), 10, 17, ['#fff8ed', '#fffdf7', '#eee7db', '#ded8cf']);
-    drawFineOval(-18, -13, 36, 34, ['#fff8ed', '#fffdf7', '#eee7db', '#ded8cf']);
-    drawFineOval(-16, -25, 32, 23, ['#fff8ed', '#fffdf7', '#eee7db', '#ded8cf']);
-    drawFineBlock(-10, -34, 8, 12, ['#ef8b9b', '#ffb1ba', '#d8677e']);
-    drawFineBlock(-3, -39, 8, 17, ['#ef8b9b', '#ffb1ba', '#d8677e']);
-    drawFineBlock(4, -35, 9, 12, ['#ef8b9b', '#ffb1ba', '#d8677e']);
-    drawFineBlock(12, -14, 13, 7, ['#f6c451', '#ffe07c', '#d99d37']);
-    drawFineBlock(17, -8, 9, 5, ['#e9a23c', '#f9c65e', '#c7832e']);
-    p(-10, -17, 4, 6, '#30354a');
-    p(4, -17, 4, 6, '#30354a');
-    p(-14, -8, 5, 3, '#ef9ba5');
-    p(8, -8, 5, 3, '#ef9ba5');
-    drawFineBlock(-20, -3, 40, 7, ['#d67989', '#f09dab', '#b95d73']);
-    drawFineBlock(4, 2, 8, 10, ['#d67989', '#f09dab', '#b95d73']);
-    p(-22, 1, 9, 5, '#f6c7cf');
+    drawFineBlock(-13, 20 + Math.max(0, footLift), 11, 6, ['#e4bc6c', '#e9c87a', '#bf9850']);
+    drawFineBlock(3, 20 + Math.max(0, -footLift), 11, 6, ['#e4bc6c', '#e9c87a', '#bf9850']);
+    drawFineOval(-23, -5 - wingLift + Math.round(step * 5), 10, 17, ['#f1ece2', '#f4f0e8', '#ded8ce', '#d3cdc3']);
+    drawFineOval(14, -5 - wingLift - Math.round(step * 5), 10, 17, ['#f1ece2', '#f4f0e8', '#ded8ce', '#d3cdc3']);
+    drawFineOval(-18, -13, 36, 34, ['#f1ece2', '#f4f0e8', '#ded8ce', '#d3cdc3']);
+    drawFineOval(-16, -25, 32, 23, ['#f1ece2', '#f4f0e8', '#ded8ce', '#d3cdc3']);
+    drawFineBlock(-10, -34, 8, 12, ['#dc929b', '#e09aa2', '#c27481']);
+    drawFineBlock(-3, -39, 8, 17, ['#dc929b', '#e09aa2', '#c27481']);
+    drawFineBlock(4, -35, 9, 12, ['#dc929b', '#e09aa2', '#c27481']);
+    drawFineBlock(12, -14, 13, 7, ['#e7bd69', '#ebc577', '#c19b50']);
+    drawFineBlock(17, -8, 9, 5, ['#d89b55', '#dfa962', '#b47c3e']);
+    p(-10, -17, 4, 6, '#353d4c');
+    p(4, -17, 4, 6, '#353d4c');
+    p(-14, -8, 5, 3, '#e3a2a3');
+    p(8, -8, 5, 3, '#e3a2a3');
+    drawFineBlock(-20, -3, 40, 7, ['#cf8791', '#d38e98', '#ae6875']);
+    drawFineBlock(4, 2, 8, 10, ['#cf8791', '#d38e98', '#ae6875']);
+    p(-22, 1, 9, 5, '#e8c1c3');
     finePixel(-9, -16, 1.5, 1.5, '#fffdf5');
     finePixel(5, -16, 1.5, 1.5, '#fffdf5');
     finePixel(-5, -34, 2.5, 2.5, '#ffd0d1');
@@ -1060,22 +1062,22 @@ function drawCharacter(x, ground, kind, time, panic = 0, pose = 'walk', diveProg
     }
   } else {
     const wingLift = Math.round(panic * 12) + moodWingLift;
-    drawFineBlock(-13, 20 + Math.max(0, footLift), 11, 6, ['#f1bd4d', '#ffdf7b', '#d89835']);
-    drawFineBlock(4, 20 + Math.max(0, -footLift), 11, 6, ['#f1bd4d', '#ffdf7b', '#d89835']);
-    drawFineOval(-23, -4 - wingLift + Math.round(step * 5), 10, 18, ['#fff8ed', '#fffdf7', '#eee7db', '#ded8cf']);
-    drawFineOval(14, -4 - wingLift - Math.round(step * 5), 10, 18, ['#fff8ed', '#fffdf7', '#eee7db', '#ded8cf']);
-    drawFineOval(-18, -12, 36, 33, ['#fff8ed', '#fffdf7', '#eee7db', '#ded8cf']);
-    drawFineOval(-16, -29, 32, 24, ['#fff8ed', '#fffdf7', '#eee7db', '#ded8cf']);
-    drawFineOval(-11, -24, 23, 16, ['#fff8ed', '#fffdf7', '#eee7db', '#ded8cf']);
-    p(-8, -21, 4, 6, '#293148');
+    drawFineBlock(-13, 20 + Math.max(0, footLift), 11, 6, ['#e2bb68', '#e8c776', '#bd9650']);
+    drawFineBlock(4, 20 + Math.max(0, -footLift), 11, 6, ['#e2bb68', '#e8c776', '#bd9650']);
+    drawFineOval(-23, -4 - wingLift + Math.round(step * 5), 10, 18, ['#f1ece2', '#f4f0e8', '#ded8ce', '#d3cdc3']);
+    drawFineOval(14, -4 - wingLift - Math.round(step * 5), 10, 18, ['#f1ece2', '#f4f0e8', '#ded8ce', '#d3cdc3']);
+    drawFineOval(-18, -12, 36, 33, ['#f1ece2', '#f4f0e8', '#ded8ce', '#d3cdc3']);
+    drawFineOval(-16, -29, 32, 24, ['#f1ece2', '#f4f0e8', '#ded8ce', '#d3cdc3']);
+    drawFineOval(-11, -24, 23, 16, ['#f1ece2', '#f4f0e8', '#ded8ce', '#d3cdc3']);
+    p(-8, -21, 4, 6, '#353d4c');
     p(-6, -20, 2, 2, '#fff');
-    drawFineBlock(8, -18, 27, 9, ['#e9a34b', '#ffd27a', '#c88237']);
-    drawFineBlock(12, -10, 25, 10, ['#f7c95d', '#ffe58a', '#d99c3b']);
-    drawFineBlock(15, -5, 18, 4, ['#eaa63f', '#ffd06a', '#c88330']);
-    drawFineBlock(-13, -4, 26, 7, ['#536894', '#7589b3', '#3e527b']);
-    drawFineOval(-10, 2, 20, 17, ['#536894', '#7589b3', '#3e527b', '#34466d']);
-    drawFineBlock(-16, 8, 12, 9, ['#435780', '#657ba7', '#34466d']);
-    drawFineBlock(4, 7, 10, 6, ['#7588b4', '#98a9ce', '#596d99']);
+    drawFineBlock(8, -18, 27, 9, ['#d69d5d', '#ddaa68', '#b88049']);
+    drawFineBlock(12, -10, 25, 10, ['#e6c16c', '#ebca79', '#c2a052']);
+    drawFineBlock(15, -5, 18, 4, ['#d8a957', '#dfb563', '#b68c46']);
+    drawFineBlock(-13, -4, 26, 7, ['#7484a1', '#7d8ca6', '#5c6e8a']);
+    drawFineOval(-10, 2, 20, 17, ['#7484a1', '#7d8ca6', '#5c6e8a', '#536681']);
+    drawFineBlock(-16, 8, 12, 9, ['#637796', '#71839e', '#4f6481']);
+    drawFineBlock(4, 7, 10, 6, ['#8190a9', '#8997ad', '#687b98']);
     finePixel(-7, -19, 1.5, 1.5, '#fffdf5');
     finePixel(18, -16, 1.5, 1.5, '#c57931');
     finePixel(23, -16, 1.5, 1.5, '#c57931');
