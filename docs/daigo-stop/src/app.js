@@ -643,6 +643,15 @@ function getDikeEdgeX(w, progress) {
   return w * (1.12 - edgeTravel);
 }
 
+function getHarborDeckY(h) {
+  return h * 0.75 - 8;
+}
+
+function getHarborCharacterGround(h, characterScale) {
+  const spriteScale = characterScale * (portraitCanvas ? 1.12 : 1);
+  return getHarborDeckY(h) + 3 * spriteScale;
+}
+
 function drawHarborBackground(w, h, time, progress) {
   const horizon = h * 0.43;
   const sky = ctx.createLinearGradient(0, 0, 0, horizon);
@@ -656,7 +665,7 @@ function drawHarborBackground(w, h, time, progress) {
   ctx.fill();
   ctx.fillStyle = '#419eaa';
   ctx.fillRect(0, horizon, w, h - horizon);
-  const worldScroll = progress * w * (portraitCanvas ? 0.52 : 0.83);
+  const worldScroll = progress * w * (portraitCanvas ? 0.6 : 0.83);
   for (let row = 0; row < 8; row++) {
     const y = horizon + 18 + row * 15;
     ctx.fillStyle = row % 2 ? 'rgba(255,255,255,.46)' : 'rgba(16,91,117,.3)';
@@ -665,12 +674,12 @@ function drawHarborBackground(w, h, time, progress) {
     }
   }
   drawDistantIsland(w, horizon + 10, worldScroll * 0.1);
-  const sway = Math.sin(time * 1.8) * 3;
   const pierEnd = w * 0.72 - worldScroll;
   const boatLeft = pierEnd;
   const boatRight = boatLeft + w * 0.62;
   const dockTop = h * 0.75;
-  const deckTop = h * 0.67 + sway;
+  const deckTop = getHarborDeckY(h);
+  const boatBottom = deckTop + h * 0.12;
   ctx.fillStyle = '#9b7656';
   ctx.fillRect(0, dockTop, Math.max(0, pierEnd), h - dockTop);
   ctx.fillStyle = '#d7b98b';
@@ -684,8 +693,8 @@ function drawHarborBackground(w, h, time, progress) {
   ctx.beginPath();
   ctx.moveTo(boatLeft, deckTop);
   ctx.lineTo(boatRight, deckTop);
-  ctx.lineTo(boatRight - 52, h * 0.79 + sway);
-  ctx.lineTo(boatLeft + 26, h * 0.79 + sway);
+  ctx.lineTo(boatRight - 52, boatBottom);
+  ctx.lineTo(boatLeft + 26, boatBottom);
   ctx.closePath();
   ctx.fill();
   ctx.fillStyle = '#347a83';
@@ -697,13 +706,12 @@ function drawHarborBackground(w, h, time, progress) {
   ctx.fillStyle = '#d7b98b';
   const bridgeWidthScale = 2;
   const dockBridgeCenterX = pierEnd - 16.5;
-  const dockBridgeCenterY = dockTop - 3;
   const boatBridgeCenterX = pierEnd + 43;
   ctx.beginPath();
-  ctx.moveTo(dockBridgeCenterX - 7.5 * bridgeWidthScale, dockBridgeCenterY - 5 * bridgeWidthScale);
+  ctx.moveTo(dockBridgeCenterX - 7.5 * bridgeWidthScale, deckTop);
   ctx.lineTo(boatBridgeCenterX - 10 * bridgeWidthScale, deckTop);
-  ctx.lineTo(boatBridgeCenterX + 10 * bridgeWidthScale, deckTop);
-  ctx.lineTo(dockBridgeCenterX + 7.5 * bridgeWidthScale, dockBridgeCenterY + 5 * bridgeWidthScale);
+  ctx.lineTo(boatBridgeCenterX + 10 * bridgeWidthScale, deckTop + 10);
+  ctx.lineTo(dockBridgeCenterX + 7.5 * bridgeWidthScale, deckTop + 10);
   ctx.closePath();
   ctx.fill();
 
@@ -1228,11 +1236,11 @@ function drawSpinningPenta(x, y, time, progress, revolutions = 1) {
 function drawHarborFinale(w, h, time, progress) {
   const quality = state.stageQuality;
   const grand = state.divePresses >= 8;
-  const pentaX = w * 0.51;
-  const fallDistance = 260;
+  const pentaX = portraitCanvas ? w * 0.65 : w * 0.5;
+  const fallDistance = (portraitCanvas ? 120 : 260) + Math.min(state.taunts, 9) * 6;
   const spriteScale = portraitCanvas ? 1.12 : 1;
   const landingX = pentaX + fallDistance;
-  const landingGround = h * 0.73;
+  const landingGround = getHarborCharacterGround(h, 1);
   const landingY = landingGround - 29 * spriteScale + getDiveOffset(1, spriteScale);
   if (progress >= 0.24) {
     const swimProgress = Math.min(1, (progress - 0.24) / 0.76);
@@ -1554,9 +1562,10 @@ function render(time) {
   const pentaX = portraitCanvas
     ? w * (state.stageId === 'lighthouse' ? 0.6 : 0.65)
     : w * 0.5;
+  const portraitCharacterScale = portraitCanvas ? state.stageId === 'lighthouse' ? 1.5 : 2 : 1;
   let ground = h * 0.78;
   if (state.stageId === 'harbor') {
-    ground = h * 0.71;
+    ground = getHarborCharacterGround(h, portraitCharacterScale);
   } else if (state.stageId === 'lighthouse') {
     ground = h * 0.05 + 90;
   }
@@ -1565,7 +1574,6 @@ function render(time) {
     ? Math.max(0, Math.min(1, (time * 1000 - state.diveStarted) / stage.finaleDuration))
     : 0;
   const edgeX = getDikeEdgeX(w, walkProgress);
-  const portraitCharacterScale = portraitCanvas ? state.stageId === 'lighthouse' ? 1.5 : 2 : 1;
   const characterDrawScale = portraitCharacterScale * (portraitCanvas ? 1.12 : 1);
   let pentaPose = 'walk';
   let tokisukePose = 'walk';
