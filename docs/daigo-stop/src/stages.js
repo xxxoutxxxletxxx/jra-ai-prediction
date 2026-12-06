@@ -1,9 +1,9 @@
-import { CONVERSATIONS } from './engine.js?v=score-taunt-8';
+import { CONVERSATIONS } from './engine.js?v=stage-camera-9';
 
 export const STAGES = [
   { id: 'dike', number: '01', name: '堤防', assessment: null, finaleDuration: 3500 },
-  { id: 'harbor', number: '02', name: '漁港', assessment: '魚とのシンクロ率', finaleDuration: 6500 },
-  { id: 'beach', number: '03', name: '砂浜', assessment: 'ウミネコの救出参加数', finaleDuration: 6900 },
+  { id: 'harbor', number: '02', name: '漁港', assessment: 'イルカとの泳ぎ対決', finaleDuration: 6500 },
+  { id: 'beach', number: '03', name: '砂浜', assessment: 'カメの救出パフォーマンス', finaleDuration: 6900 },
   { id: 'lighthouse', number: '04', name: '灯台', assessment: '空中演出の華麗さ', finaleDuration: 7400 }
 ];
 
@@ -42,14 +42,14 @@ export const STAGE_ALERT_LINES = {
     ['ペン太', '景色ええな'],
     ['トキ助', '海に向かっとるやん！'],
     ['ペン太', '魚に挨拶してくるわ'],
-    ['トキ助', '魚側に行くな！！']
+    ['トキ助', 'イルカ側に行くな！！']
   ],
   beach: [
     ['トキ助', '水、足元まで来とるで！'],
     ['ペン太', '冷たくて気持ちええな'],
     ['トキ助', 'もう膝まである！'],
     ['ペン太', '歩けるから大丈夫'],
-    ['トキ助', 'ウミネコに迷惑かけんな！']
+    ['トキ助', 'カメに迷惑かけんな！']
   ],
   lighthouse: [
     ['トキ助', '展望台の端に立っとるで！'],

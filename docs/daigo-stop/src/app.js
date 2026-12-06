@@ -1,12 +1,12 @@
 import {
   DIVE_STYLES, HOLD_TAUNTS, calculateArtScore,
   pickDiveStyle, scoreStop
-} from './engine.js?v=score-taunt-8';
-import { loadBest, saveBest } from './storage.js?v=score-taunt-8';
-import { getStage, STAGE_ALERT_LINES, STAGE_DIALOGUES } from './stages.js?v=score-taunt-8';
+} from './engine.js?v=stage-camera-9';
+import { loadBest, saveBest } from './storage.js?v=stage-camera-9';
+import { getStage, STAGE_ALERT_LINES, STAGE_DIALOGUES } from './stages.js?v=stage-camera-9';
 
 const canvas = document.querySelector('#game-canvas');
-const ctx = canvas.getContext('2d');
+let ctx = canvas.getContext('2d');
 const frame = document.querySelector('.game-frame');
 const overlay = document.querySelector('#overlay');
 const titleCard = document.querySelector('#title-card');
@@ -31,6 +31,7 @@ const diveQuickTimeButtons = [...document.querySelectorAll('[data-dive-button]')
 const GAME = Object.freeze({ width: 960, speed: 142, safeTime: 19, minTime: 17 });
 const state = {
   mode: 'title', lastFrame: 0, elapsed: 0, walkElapsed: 0, duration: 19, conversation: [],
+  introStarted: 0,
   conversationIndex: -1, nextLineAt: 0, currentLine: null, taunts: 0,
   tauntHoldActive: false, tauntQualifiedSeconds: 0, tauntLine: null, nextTauntLineAt: 0,
   stopRemaining: 0, divePresses: 0, diveQuickTimeActive: false,
@@ -86,9 +87,10 @@ function playTone(frequency, duration = 0.13, type = 'square', volume = 0.035) {
 function startGame(stageId = state.stageId) {
   state.stageId = getStage(stageId).id;
   updateStageHeader();
-  state.mode = 'playing';
+  state.mode = state.stageId === 'lighthouse' ? 'intro' : 'playing';
   state.elapsed = 0;
   state.walkElapsed = 0;
+  state.introStarted = performance.now();
   state.duration = GAME.minTime + Math.random() * (GAME.safeTime - GAME.minTime);
   const conversations = STAGE_DIALOGUES[state.stageId];
   state.conversation = conversations[Math.floor(Math.random() * conversations.length)];
@@ -120,11 +122,45 @@ function startGame(stageId = state.stageId) {
   tapHint.classList.add('hidden');
   skipButton.classList.add('hidden');
   titleReturnButton.classList.remove('hidden');
-  tauntButton.classList.remove('hidden');
+  tauntButton.classList.toggle('hidden', state.mode === 'intro');
   overlay.classList.add('hidden');
-  phaseLabel.textContent = 'ロケ中';
+  phaseLabel.textContent = state.mode === 'intro' ? '灯台にズーム中' : 'ロケ中';
   state.lastFrame = performance.now();
   playTone(620, 0.09);
+}
+
+function resultMood(score, isDive) {
+  if (isDive) return score >= 18000 ? 'proud' : score >= 12000 ? 'happy' : 'sad';
+  return score >= 7000 ? 'proud' : score >= 2000 ? 'happy' : 'sad';
+}
+
+function updateResultCast(card, score, isDive) {
+  const mood = resultMood(score, isDive);
+  const messages = {
+    dike: isDive
+      ? { sad: '止めそこねた……', happy: '落ち方、芸術的！', proud: '止める必要あった？' }
+      : { sad: '止めそこねた……', happy: 'ええストップ！', proud: '完璧な止めっぷり！' },
+    harbor: { sad: 'イルカに完敗……', happy: 'イルカと接戦！', proud: '泳ぎ対決、まさかの勝利！' },
+    beach: { sad: 'カメさん、ありがとう……', happy: 'カメと無事に帰還！', proud: '救助の連携、完璧！' },
+    lighthouse: { sad: '壁沿いに落ちた……', happy: '灯台ウォールライド！', proud: '空中演出、満点！' }
+  };
+  card.querySelector('.result-cast-message').textContent = messages[state.stageId][mood];
+  drawResultCast(card.querySelector('.result-cast-canvas'), mood);
+}
+
+function drawResultCast(resultCanvas, mood) {
+  const previousContext = ctx;
+  const resultContext = resultCanvas.getContext('2d');
+  resultContext.setTransform(1, 0, 0, 1, 0, 0);
+  resultContext.clearRect(0, 0, resultCanvas.width, resultCanvas.height);
+  ctx = resultContext;
+  try {
+    drawCharacter(44, 99, 'perry', 0, 0, mood);
+    drawCharacter(132, 99, 'tokisuke', 0, 0, mood);
+    drawCharacter(220, 99, 'penta', 0, 0, mood);
+  } finally {
+    ctx = previousContext;
+  }
 }
 
 function showResult(score, grade, remaining, isDive = false) {
@@ -147,6 +183,10 @@ function showResult(score, grade, remaining, isDive = false) {
     <h2>${isDive ? '失敗……？' : grade}</h2>
     <div class="result-score">${score.toLocaleString('ja-JP')}<small>点</small></div>
     <p class="result-note">${isDive ? 'ペン太、画面の向こうへ。' : grade}</p>
+    <div class="result-cast">
+      <canvas class="result-cast-canvas" width="264" height="112" aria-label="ペン太、トキ助、ペリーのリザルト表情"></canvas>
+      <p class="result-cast-message"></p>
+    </div>
     ${state.stageAssessment ? `<p class="stage-assessment">${state.stageAssessment}</p>` : ''}
     <div class="result-meta">
       <span>${isDive ? '飛び込み' : '残り時間'}<b>${isDive ? '—' : `${Math.max(remaining, 0).toFixed(2)}秒`}</b></span>
@@ -158,6 +198,7 @@ function showResult(score, grade, remaining, isDive = false) {
     </div>`;
   overlay.classList.remove('hidden');
   resultCard.classList.remove('hidden');
+  updateResultCast(resultCard, score, isDive);
   document.querySelector('#retry-button').addEventListener('click', () => startGame());
   document.querySelector('#result-title-button').addEventListener('click', returnToTitle);
 }
@@ -313,6 +354,10 @@ function endDive() {
       <p class="result-kicker">特別審査委員会</p>
       <h2>しかし……</h2>
       <p class="ceremony-subtitle">芸術点の審査を開始します</p>
+      <div class="result-cast">
+        <canvas class="result-cast-canvas" width="264" height="112" aria-label="ペン太、トキ助、ペリーのリザルト表情"></canvas>
+        <p class="result-cast-message"></p>
+      </div>
       <div class="ceremony-actions">
         <button class="primary-button hidden" id="ceremony-retry">もう一度ロケ <span>↻</span></button>
         <button class="secondary-button" id="ceremony-title">タイトルへ</button>
@@ -323,6 +368,7 @@ function endDive() {
       <p class="highest-line hidden">止める必要があったのだろうか</p>
       `;
     ceremonyCard.classList.remove('hidden');
+    updateResultCast(ceremonyCard, 0, true);
     ceremonyCard.querySelector('#ceremony-title').addEventListener('click', returnToTitle);
     const list = ceremonyCard.querySelector('.award-list');
     const total = ceremonyCard.querySelector('.grand-line');
@@ -349,6 +395,7 @@ function endDive() {
           bestLabel.textContent = best.toLocaleString('ja-JP');
         }
         total.innerHTML = `${state.artResult.total.toLocaleString('ja-JP')}<small>点</small>`;
+        updateResultCast(ceremonyCard, state.artResult.total, true);
         ceremonyCard.querySelector('.highest-line').classList.toggle('hidden', !state.artResult.highest);
         const retryButton = ceremonyCard.querySelector('#ceremony-retry');
         retryButton.classList.remove('hidden');
@@ -381,12 +428,13 @@ function drawBackground(w, h, time, progress) {
 
   ctx.fillStyle = '#72c7d0';
   ctx.fillRect(0, horizon, w, h * 0.23);
+  const worldScroll = progress * w * 0.2;
   for (let row = 0; row < 8; row++) {
     const y = horizon + 9 + row * h * 0.027;
     ctx.fillStyle = row % 2 ? 'rgba(255,255,255,.55)' : 'rgba(33,130,157,.33)';
-    ctx.fillRect(-((time * 44 + row * 37) % 116), y, w + 116, 2);
+    ctx.fillRect(-((time * 44 + row * 37 + worldScroll) % 116), y, w + 116, 2);
     for (let x = -50; x < w + 70; x += 116) {
-      const waveX = x + ((time * 44 + row * 37) % 116);
+      const waveX = x + ((time * 44 + row * 37 + worldScroll) % 116);
       ctx.fillRect(waveX, y + 6, 40 + (row % 3) * 8, 2);
     }
   }
@@ -397,14 +445,14 @@ function drawBackground(w, h, time, progress) {
   ctx.fillStyle = '#c9a275';
   ctx.fillRect(0, h * 0.72, w, 8);
   ctx.fillStyle = '#f6d2a4';
-  for (let x = 0; x < w; x += 32) ctx.fillRect(x, h * 0.74, 16, 2);
-  const edgeX = w * 1.12 - progress * w * 0.37;
+  for (let x = -32; x < w; x += 32) ctx.fillRect(x - (worldScroll % 32), h * 0.74, 16, 2);
+  const edgeX = w * 1.12 - progress * w * 0.6;
   ctx.fillStyle = '#72c7d0';
   ctx.fillRect(edgeX, h * 0.72, w - edgeX, h * 0.28);
   for (let row = 0; row < 6; row++) {
     const y = h * 0.74 + row * h * 0.045;
     ctx.fillStyle = row % 2 ? 'rgba(255,255,255,.48)' : 'rgba(33,130,157,.3)';
-    for (let x = edgeX + ((time * 44 + row * 37) % 70); x < w + 60; x += 70) {
+    for (let x = edgeX + ((time * 44 + row * 37 + worldScroll) % 70); x < w + 60; x += 70) {
       ctx.fillRect(x, y, 34, 2);
     }
   }
@@ -417,10 +465,10 @@ function drawBackground(w, h, time, progress) {
     ctx.fillRect(edgeX + 1, h * 0.72, 4, h * 0.28);
   }
 
-  const boatX = ((w + 130) - ((time * 24) % (w + 260)));
+  const boatX = ((w + 130) - ((time * 24 + worldScroll * 0.45) % (w + 260)));
   drawBoat(boatX, horizon - 20);
   for (let i = 0; i < 3; i++) drawGull(((i * 320 + time * (14 + i * 4)) % (w + 60)) - 30, h * (0.18 + i * 0.07), time + i);
-  drawDistantIsland(w, horizon);
+  drawDistantIsland(w, horizon, worldScroll * 0.38);
 }
 
 function drawHarborBackground(w, h, time, progress) {
@@ -436,75 +484,85 @@ function drawHarborBackground(w, h, time, progress) {
   ctx.fill();
   ctx.fillStyle = '#419eaa';
   ctx.fillRect(0, horizon, w, h - horizon);
+  const worldScroll = progress * w * 0.83;
   for (let row = 0; row < 8; row++) {
     const y = horizon + 18 + row * 15;
     ctx.fillStyle = row % 2 ? 'rgba(255,255,255,.46)' : 'rgba(16,91,117,.3)';
     for (let x = -50; x < w + 70; x += 112) {
-      ctx.fillRect(x + ((time * 22 + row * 18) % 112), y, 42, 2);
+      ctx.fillRect(x + ((time * 22 + row * 18 + worldScroll * 0.16) % 112), y, 42, 2);
     }
   }
-  drawDistantIsland(w, horizon + 10);
+  drawDistantIsland(w, horizon + 10, worldScroll * 0.1);
   const sway = Math.sin(time * 1.8) * 3;
-  for (let i = 0; i < 3; i++) {
-    const x = w * (0.08 + i * 0.28);
-    const y = h * (0.53 + (i % 2) * 0.035) + sway;
-    ctx.fillStyle = i % 2 ? '#f5e4bd' : '#f7f1df';
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + 115, y);
-    ctx.lineTo(x + 98, y + 22);
-    ctx.lineTo(x + 14, y + 22);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = i % 2 ? '#c95848' : '#347a83';
-    ctx.fillRect(x + 40, y - 14, 42, 14);
-    ctx.fillStyle = '#fff8e6';
-    ctx.fillRect(x + 48, y - 12, 12, 9);
-    ctx.fillStyle = '#323d49';
-    for (let fish = 0; fish < 3; fish++) {
-      const fx = x + 24 + fish * 18;
-      ctx.beginPath();
-      ctx.ellipse(fx, y - 3 + Math.sin(time * 5 + fish) * 2, 6, 3, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
+  const pierEnd = w * 0.72 - worldScroll;
+  const boatLeft = pierEnd;
+  const boatRight = boatLeft + w * 0.62;
+  const dockTop = h * 0.75;
+  const deckTop = h * 0.67 + sway;
   ctx.fillStyle = '#9b7656';
-  ctx.fillRect(0, h * 0.76, w, h * 0.24);
+  ctx.fillRect(0, dockTop, Math.max(0, pierEnd), h - dockTop);
   ctx.fillStyle = '#d7b98b';
-  ctx.fillRect(0, h * 0.75, w, 10);
-  for (let x = 20; x < w; x += 55) {
+  ctx.fillRect(0, dockTop - 8, Math.max(0, pierEnd), 10);
+  for (let x = -45; x < pierEnd; x += 55) {
     ctx.fillStyle = x % 2 ? '#e8d0a6' : '#806747';
-    ctx.fillRect(x, h * 0.77, 3, h * 0.23);
+    ctx.fillRect(x - (worldScroll % 55), dockTop + 2, 3, h - dockTop);
   }
+
+  ctx.fillStyle = '#f7f1df';
+  ctx.beginPath();
+  ctx.moveTo(boatLeft, deckTop);
+  ctx.lineTo(boatRight, deckTop);
+  ctx.lineTo(boatRight - 52, h * 0.79 + sway);
+  ctx.lineTo(boatLeft + 26, h * 0.79 + sway);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#347a83';
+  ctx.fillRect(boatLeft + 24, deckTop - 17, Math.max(0, boatRight - boatLeft - 84), 17);
+  ctx.fillStyle = '#c95848';
+  ctx.fillRect(boatLeft + 85, deckTop - 33, 54, 16);
+  ctx.fillStyle = '#fff8e6';
+  ctx.fillRect(boatLeft + 96, deckTop - 30, 13, 9);
+  ctx.fillStyle = '#d7b98b';
+  ctx.beginPath();
+  ctx.moveTo(pierEnd - 24, dockTop - 8);
+  ctx.lineTo(pierEnd + 33, deckTop);
+  ctx.lineTo(pierEnd + 53, deckTop);
+  ctx.lineTo(pierEnd - 9, dockTop + 2);
+  ctx.closePath();
+  ctx.fill();
+
   ctx.strokeStyle = '#e5c27e';
   ctx.lineWidth = 5;
   ctx.beginPath();
-  ctx.moveTo(w * 0.04, h * 0.88);
-  ctx.bezierCurveTo(w * 0.22, h * 0.84, w * 0.17, h * 0.95, w * 0.39, h * 0.91);
+  ctx.moveTo(20 - worldScroll * 0.25, h * 0.9);
+  ctx.bezierCurveTo(w * 0.22 - worldScroll * 0.25, h * 0.84, w * 0.17 - worldScroll * 0.25, h * 0.96, w * 0.39 - worldScroll * 0.25, h * 0.91);
   ctx.stroke();
   for (let i = 0; i < 4; i++) {
-    const x = 60 + i * 110;
-    const y = h * 0.69 + (i % 2) * 9;
+    const x = w * (0.1 + i * 0.16) - worldScroll;
+    const y = dockTop - 34 + (i % 2) * 8;
+    if (x < -55 || x > w + 20) continue;
     ctx.fillStyle = '#f1ead7';
     ctx.fillRect(x, y, 39, 28);
     ctx.fillStyle = '#d8d2c2';
     ctx.fillRect(x + 3, y + 3, 33, 5);
     ctx.fillStyle = '#58616a';
     ctx.fillRect(x + 8, y + 14, 18, 5);
+    if (i % 2 === 0) drawFish(x + 18, y + 12, 0.6, '#f3d16f');
   }
   for (let i = 0; i < 3; i++) drawGull(((i * 350 + time * (18 + i * 4)) % (w + 60)) - 30, h * (0.17 + i * 0.07), time + i);
   if (progress > 0.45) {
     for (let i = 0; i < 5; i++) {
-      const x = w * (0.62 + i * 0.06);
+      const x = w * (0.82 + i * 0.06) - worldScroll;
+      if (x < -20 || x > w + 20) continue;
       const bounce = Math.max(0, Math.sin(time * 8 + i * 1.7)) * 18;
       ctx.fillStyle = '#f3d16f';
       ctx.beginPath();
-      ctx.ellipse(x, h * 0.56 - sway - bounce, 9, 5, 0, 0, Math.PI * 2);
+      ctx.ellipse(x, deckTop - 8 - bounce, 9, 5, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.beginPath();
-      ctx.moveTo(x + 7, h * 0.56 - sway - bounce);
-      ctx.lineTo(x + 13, h * 0.56 - sway - bounce - 2);
-      ctx.lineTo(x + 8, h * 0.56 - sway - bounce + 3);
+      ctx.moveTo(x + 7, deckTop - 8 - bounce);
+      ctx.lineTo(x + 13, deckTop - 10 - bounce);
+      ctx.lineTo(x + 8, deckTop - 5 - bounce);
       ctx.fill();
     }
   }
@@ -530,16 +588,36 @@ function drawBeachBackground(w, h, time, progress) {
       ctx.fillRect(x + ((time * 30 + row * 22) % 98), y, 38, 2);
     }
   }
-  const shore = h * 0.68 + Math.sin(time * 1.7) * 3;
+  const shoreX = w * 1.12 - progress * w * 0.64;
+  const slope = Math.max(0, Math.min(1, (progress - 0.58) / 0.3));
+  const shoreY = h * 0.68 + slope * h * 0.2 + Math.sin(time * 1.7) * 2;
   ctx.fillStyle = '#eccb93';
-  ctx.fillRect(0, shore, w, h - shore);
+  ctx.beginPath();
+  ctx.moveTo(0, h * 0.68);
+  ctx.lineTo(shoreX, shoreY);
+  ctx.lineTo(shoreX, h);
+  ctx.lineTo(0, h);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#439fae';
+  ctx.beginPath();
+  ctx.moveTo(shoreX, shoreY);
+  ctx.lineTo(w, h * 0.68);
+  ctx.lineTo(w, h);
+  ctx.lineTo(shoreX, h);
+  ctx.closePath();
+  ctx.fill();
   ctx.fillStyle = '#fff0c9';
-  ctx.fillRect(0, shore, w, 7);
+  ctx.fillRect(shoreX - 1, shoreY - 4, w - shoreX + 1, 7);
   ctx.fillStyle = '#d9b77f';
-  for (let x = 12; x < w; x += 48) ctx.fillRect(x, h * 0.78 + (x % 3) * 5, 18, 2);
+  for (let x = -30; x < Math.min(w, shoreX); x += 48) {
+    const groundY = h * 0.68 + slope * h * 0.2 * (x / Math.max(shoreX, 1));
+    ctx.fillRect(x - ((progress * w * 0.12) % 48), groundY + 45 + (x % 3) * 5, 18, 2);
+  }
   for (let i = 0; i < 6; i++) {
-    const x = 60 + i * 145;
-    const y = h * (0.76 + (i % 3) * 0.055);
+    const x = 60 + i * 145 - progress * w * 0.34;
+    if (x < -30 || x > shoreX) continue;
+    const y = h * (0.76 + (i % 3) * 0.055) + slope * h * 0.12 * (x / Math.max(shoreX, 1));
     if (i % 2) {
       ctx.fillStyle = '#fff1d2';
       ctx.beginPath();
@@ -559,15 +637,15 @@ function drawBeachBackground(w, h, time, progress) {
   ctx.strokeStyle = '#795d44';
   ctx.lineWidth = 9;
   ctx.beginPath();
-  ctx.moveTo(w * 0.12, h * 0.87);
-  ctx.lineTo(w * 0.26, h * 0.82);
-  ctx.lineTo(w * 0.34, h * 0.85);
+  ctx.moveTo(w * 0.12 - progress * w * 0.34, h * 0.87);
+  ctx.lineTo(w * 0.26 - progress * w * 0.34, h * 0.82);
+  ctx.lineTo(w * 0.34 - progress * w * 0.34, h * 0.85);
   ctx.stroke();
   for (let i = 0; i < 4; i++) drawGull(((i * 280 + time * (12 + i * 3)) % (w + 60)) - 30, h * (0.2 + i * 0.06), time + i);
   const footprintCount = Math.min(20, Math.floor(progress * 25));
   ctx.fillStyle = 'rgba(141,105,66,.42)';
   for (let i = 0; i < footprintCount; i++) {
-    const x = w * 0.23 + i * 11;
+    const x = w * 0.55 - progress * w * 0.5 + i * 11;
     const y = h * 0.79 + (i % 2) * 9;
     ctx.fillRect(x, y, 5, 3);
   }
@@ -596,7 +674,8 @@ function drawLighthouseBackground(w, h, time, progress) {
   }
   const towerTop = h * 0.23 - camera;
   const towerBottom = h * 0.8 - camera;
-  const towerX = w * 0.67;
+  const towerX = w * (0.67 - progress * 0.15);
+  const deckY = towerTop + 90;
   ctx.fillStyle = '#f5f0df';
   ctx.beginPath();
   ctx.moveTo(towerX - 56, towerBottom);
@@ -626,15 +705,40 @@ function drawLighthouseBackground(w, h, time, progress) {
   ctx.fill();
   ctx.restore();
   ctx.fillStyle = '#f9f0d8';
+  ctx.fillRect(towerX - 132, deckY - 8, 264, 12);
+  ctx.fillStyle = '#566d78';
+  ctx.fillRect(towerX - 128, deckY - 28, 4, 20);
+  ctx.fillRect(towerX + 124, deckY - 28, 4, 20);
+  ctx.fillRect(towerX - 128, deckY - 28, 256, 3);
+  ctx.fillStyle = '#f9f0d8';
   for (let step = 0; step < 12; step++) {
-    const x = w * 0.39 + step * 11;
+    const x = towerX - 150 + step * 11;
     const y = towerBottom - step * 22;
     ctx.fillRect(x, y, 48, 4);
     ctx.fillRect(x + 42, y - 16, 4, 20);
   }
   ctx.fillStyle = '#b89c70';
-  ctx.fillRect(0, h * 0.8, w, h * 0.2);
+  ctx.beginPath();
+  ctx.moveTo(towerX - 58, towerBottom - 2);
+  ctx.lineTo(towerX + 58, towerBottom - 2);
+  ctx.lineTo(towerX + 250, h);
+  ctx.lineTo(towerX - 250, h);
+  ctx.closePath();
+  ctx.fill();
   for (let i = 0; i < 3; i++) drawGull(((i * 340 + time * (17 + i * 4)) % (w + 50)) - 25, h * (0.15 + i * 0.08), time + i);
+}
+
+function drawLighthouseIntroCast(w, h, time, progress) {
+  const towerX = w * (0.67 - progress * 0.15);
+  const deckY = h * 0.23 - progress * h * 0.18 + 90;
+  const scale = 0.36 + progress * 0.64;
+  ctx.save();
+  ctx.translate(towerX, deckY);
+  ctx.scale(scale, scale);
+  drawCharacter(-61, 29, 'perry', time, 0);
+  drawCharacter(-12, 29, 'tokisuke', time, 0);
+  drawCharacter(38, 29, 'penta', time, 0);
+  ctx.restore();
 }
 
 function drawBoat(x, y) {
@@ -656,16 +760,19 @@ function drawGull(x, y, time) {
   ctx.fillRect(x + 9, y - 2 + wing * 0.2, 2, 3);
 }
 
-function drawDistantIsland(w, horizon) {
-  ctx.fillStyle = '#8bad9d';
-  ctx.beginPath();
-  ctx.moveTo(0, horizon - 4);
-  ctx.lineTo(0, horizon - 25);
-  ctx.lineTo(w * 0.12, horizon - 36);
-  ctx.lineTo(w * 0.23, horizon - 12);
-  ctx.lineTo(w * 0.34, horizon - 28);
-  ctx.lineTo(w * 0.48, horizon - 5);
-  ctx.fill();
+function drawDistantIsland(w, horizon, scroll = 0) {
+  const offset = scroll % w;
+  for (const shift of [-offset, w - offset]) {
+    ctx.fillStyle = '#8bad9d';
+    ctx.beginPath();
+    ctx.moveTo(shift, horizon - 4);
+    ctx.lineTo(shift, horizon - 25);
+    ctx.lineTo(shift + w * 0.12, horizon - 36);
+    ctx.lineTo(shift + w * 0.23, horizon - 12);
+    ctx.lineTo(shift + w * 0.34, horizon - 28);
+    ctx.lineTo(shift + w * 0.48, horizon - 5);
+    ctx.fill();
+  }
 }
 
 function pixel(x, y, width, height, color) {
@@ -721,10 +828,15 @@ function drawCharacter(x, ground, kind, time, panic = 0, pose = 'walk', diveProg
   const step = pose === 'walk' ? Math.sin(time * (8 + panic * 9) + phase) : 0;
   const bob = pose === 'walk' ? Math.round(Math.sin(time * 8 + phase) * 2) : 0;
   const falling = pose === 'fall';
+  const wallSliding = pose === 'wallslide';
+  const moodWingLift = pose === 'sad' ? -9 : pose === 'happy' ? 8 : pose === 'proud' ? 5 : 0;
   const anchorY = ground - 29 + bob + (falling
     ? -Math.sin(diveProgress * Math.PI) * 38 + diveProgress ** 2 * 65
-    : 0);
-  const rotation = falling ? diveProgress * Math.PI * 2.5 : 0;
+    : wallSliding ? Math.sin(diveProgress * Math.PI * 5) * 3
+      : pose === 'sad' ? 3 : 0);
+  const rotation = falling ? diveProgress * Math.PI * 2.5
+    : wallSliding ? Math.sin(diveProgress * Math.PI * 5) * 0.16
+      : pose === 'sad' ? (kind === 'penta' ? 0.1 : -0.07) : 0;
   const flightX = falling ? diveProgress * 260 : 0;
   const footLift = Math.round(step * 3);
   const p = (dx, dy, width, height, color) => pixel(dx, dy, width, height, color);
@@ -740,8 +852,8 @@ function drawCharacter(x, ground, kind, time, panic = 0, pose = 'walk', diveProg
   if (kind === 'penta') {
     drawFineBlock(-14, 20 + Math.max(0, footLift), 12, 6, ['#f5ca58', '#ffe28a', '#d99d37']);
     drawFineBlock(3, 20 + Math.max(0, -footLift), 12, 6, ['#f5ca58', '#ffe28a', '#d99d37']);
-    drawFineOval(-25, -5 + Math.round(step * 5), 10, 19, ['#34415f', '#566681', '#29344d', '#202c45']);
-    drawFineOval(15, -5 - Math.round(step * 5), 10, 19, ['#34415f', '#566681', '#29344d', '#202c45']);
+    drawFineOval(-25, -5 - moodWingLift + Math.round(step * 5), 10, 19, ['#34415f', '#566681', '#29344d', '#202c45']);
+    drawFineOval(15, -5 - moodWingLift - Math.round(step * 5), 10, 19, ['#34415f', '#566681', '#29344d', '#202c45']);
     drawFineOval(-19, -10, 38, 31, ['#34415f', '#566681', '#29344d', '#202c45']);
     drawFineOval(-15, -30, 30, 25, ['#34415f', '#566681', '#29344d', '#202c45']);
     drawFineOval(-13, -8, 26, 27, ['#fff8e9', '#fffdf5', '#eee8d8', '#e3ddcf']);
@@ -757,7 +869,7 @@ function drawCharacter(x, ground, kind, time, panic = 0, pose = 'walk', diveProg
     drawFineBlock(-3, 2, 9, 10, ['#65779d', '#8795b4', '#485878']);
     drawFineBlock(3, 8, 6, 5, ['#8292b5', '#a4b0ca', '#65779d']);
   } else if (kind === 'tokisuke') {
-    const wingLift = Math.round(panic * 10);
+    const wingLift = Math.round(panic * 10) + moodWingLift;
     drawFineBlock(-13, 20 + Math.max(0, footLift), 11, 6, ['#f3bd51', '#ffe184', '#d99937']);
     drawFineBlock(3, 20 + Math.max(0, -footLift), 11, 6, ['#f3bd51', '#ffe184', '#d99937']);
     drawFineOval(-23, -5 - wingLift + Math.round(step * 5), 10, 17, ['#fff8ed', '#fffdf7', '#eee7db', '#ded8cf']);
@@ -788,7 +900,7 @@ function drawCharacter(x, ground, kind, time, panic = 0, pose = 'walk', diveProg
       p(29, -2, 8, 6, '#ef9ba5');
     }
   } else {
-    const wingLift = Math.round(panic * 12);
+    const wingLift = Math.round(panic * 12) + moodWingLift;
     drawFineBlock(-13, 20 + Math.max(0, footLift), 11, 6, ['#f1bd4d', '#ffdf7b', '#d89835']);
     drawFineBlock(4, 20 + Math.max(0, -footLift), 11, 6, ['#f1bd4d', '#ffdf7b', '#d89835']);
     drawFineOval(-23, -4 - wingLift + Math.round(step * 5), 10, 18, ['#fff8ed', '#fffdf7', '#eee7db', '#ded8cf']);
@@ -811,6 +923,28 @@ function drawCharacter(x, ground, kind, time, panic = 0, pose = 'walk', diveProg
     finePixel(-8, 7, 2.5, 1.5, '#91a4cc');
     finePixel(-3, 12, 2.5, 1.5, '#91a4cc');
     finePixel(4, 11, 2.5, 1.5, '#91a4cc');
+  }
+
+  if (pose === 'sad') {
+    finePixel(-12, -10, 4, 9, '#77cde4');
+    finePixel(8, -10, 4, 9, '#77cde4');
+    p(-6, 2, 12, 3, '#8e5861');
+  } else if (pose === 'happy') {
+    p(-5, 0, 10, 3, '#d75d69');
+    p(-15, -7, 4, 2, '#f4a1a1');
+    p(11, -7, 4, 2, '#f4a1a1');
+  } else if (pose === 'proud') {
+    ctx.fillStyle = '#ffd45f';
+    ctx.beginPath();
+    ctx.moveTo(0, -50);
+    for (let point = 1; point < 10; point++) {
+      const angle = -Math.PI / 2 + point * Math.PI / 5;
+      const radius = point % 2 ? 5 : 10;
+      ctx.lineTo(Math.cos(angle) * radius, -50 + Math.sin(angle) * radius);
+    }
+    ctx.closePath();
+    ctx.fill();
+    p(-18, -13, 5, 3, '#f6d46e');
   }
 
   if (pose === 'fall') {
@@ -911,15 +1045,75 @@ function drawFish(x, y, scale = 1, color = '#f3d16f') {
   ctx.fillRect(x - 4 * scale, y - scale, 1.5 * scale, 1.5 * scale);
 }
 
-function drawBeachWalkWater(w, h, x, ground, progress, time) {
-  const submerge = Math.max(0, Math.min(1, (progress - 0.42) / 0.58));
-  if (submerge <= 0) return;
+function drawDolphin(x, y, scale = 1, tint = '#83cbd2') {
+  ctx.fillStyle = tint;
+  ctx.beginPath();
+  ctx.ellipse(x, y, 23 * scale, 9 * scale, -0.08, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(x + 18 * scale, y);
+  ctx.lineTo(x + 32 * scale, y - 10 * scale);
+  ctx.lineTo(x + 29 * scale, y + 9 * scale);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(x - 4 * scale, y - 7 * scale);
+  ctx.lineTo(x + 5 * scale, y - 18 * scale);
+  ctx.lineTo(x + 10 * scale, y - 6 * scale);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(x + 4 * scale, y + 4 * scale);
+  ctx.lineTo(x + 15 * scale, y + 13 * scale);
+  ctx.lineTo(x - 1 * scale, y + 8 * scale);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#263d55';
+  ctx.fillRect(x + 11 * scale, y - 3 * scale, 2 * scale, 2 * scale);
+  ctx.fillStyle = '#f4ffff';
+  ctx.fillRect(x + 28 * scale, y - 2 * scale, 4 * scale, 2 * scale);
+}
+
+function drawTurtle(x, y, scale = 1) {
+  ctx.fillStyle = '#69a96e';
+  ctx.beginPath();
+  ctx.ellipse(x, y, 31 * scale, 13 * scale, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#d1a96b';
+  ctx.beginPath();
+  ctx.ellipse(x - 2 * scale, y - 4 * scale, 23 * scale, 15 * scale, 0, Math.PI, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#946e48';
+  ctx.lineWidth = Math.max(1, 2 * scale);
+  ctx.beginPath();
+  ctx.moveTo(x - 15 * scale, y - 9 * scale);
+  ctx.lineTo(x - 3 * scale, y - 18 * scale);
+  ctx.lineTo(x + 11 * scale, y - 9 * scale);
+  ctx.stroke();
+  ctx.fillStyle = '#79bd79';
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.ellipse(x + side * 19 * scale, y + 9 * scale, 12 * scale, 5 * scale, side * 0.35, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.beginPath();
+  ctx.ellipse(x + 29 * scale, y - 1 * scale, 10 * scale, 8 * scale, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#263d47';
+  ctx.fillRect(x + 31 * scale, y - 4 * scale, 2 * scale, 2 * scale);
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(x + 32 * scale, y - 4 * scale, 1 * scale, 1 * scale);
+}
+
+function drawBeachWalkWater(w, h, x, ground, progress, time, shoreX) {
+  const submerge = Math.max(0, Math.min(1, (progress - 0.58) / 0.42));
+  if (submerge <= 0 || shoreX > x + 20) return;
   const surface = ground + 8 - submerge * 64;
   ctx.fillStyle = 'rgba(47,151,171,.86)';
-  ctx.fillRect(x - 34, surface, w - x + 34, h - surface);
+  ctx.fillRect(shoreX, surface, w - shoreX, h - surface);
   ctx.fillStyle = '#d7faf1';
   for (let wave = 0; wave < 5; wave++) {
-    ctx.fillRect(x - 30 + ((time * 24 + wave * 69) % (w - x + 30)), surface + wave * 7, 24, 2);
+    ctx.fillRect(shoreX + ((time * 24 + wave * 69) % Math.max(1, w - shoreX)), surface + wave * 7, 24, 2);
   }
 }
 
@@ -951,155 +1145,164 @@ function drawSpinningPenta(x, y, time, progress, revolutions = 1) {
 
 function drawHarborFinale(w, h, time, progress) {
   const quality = state.stageQuality;
-  const rich = state.artResult?.total >= 10300;
-  const fishCount = 4 + quality * 4 + (rich ? 4 : 0);
-  const x = w * (0.47 + Math.min(progress, 0.45) * 0.82);
-  const ground = h * 0.61 + Math.sin(time * 1.8) * 3;
-  if (progress < 0.5) {
-    drawCharacter(w * 0.29, h * 0.75, 'perry', time, 1);
-    drawCharacter(w * 0.35, h * 0.75, 'tokisuke', time, 1);
-    drawCharacter(x, ground - Math.sin(progress * Math.PI * 2) * 55, 'penta', time, 0, progress > 0.08 ? 'fall' : 'walk', progress);
-    for (let i = 0; i < fishCount; i++) {
-      const arc = Math.sin(progress * Math.PI + i * 0.38);
-      const fishX = x - 74 + (i % 7) * 22 + progress * 74;
-      const fishY = ground - 20 - arc * (26 + (i % 3) * 9);
-      drawFish(fishX, fishY, 0.8, i % 3 ? '#f2c65d' : '#a9d8d0');
+  const grand = state.divePresses >= 8;
+  const dolphinCount = 2 + quality + (grand ? 3 : 0);
+  const pentaX = w * 0.51;
+  const surface = h * 0.67;
+  drawCharacter(w * 0.22, h * 0.76, 'perry', time, 0.8);
+  drawCharacter(w * 0.29, h * 0.76, 'tokisuke', time, 1);
+
+  for (let i = 0; i < dolphinCount; i++) {
+    const lane = i % 3;
+    const cycle = (time * (0.12 + lane * 0.015) + i * 0.29) % 1;
+    const x = w * (0.04 + cycle * 0.94);
+    const y = surface + 25 + lane * 25 + Math.sin(time * 5 + i) * 5;
+    drawDolphin(x, y, i === 0 ? 1 : 0.72, i % 2 ? '#83cbd2' : '#a2d9d4');
+    if (progress < 0.5 && Math.sin(time * 5 + i) > 0.82) {
+      drawSplash(w, h, x, y - 10, 0.38, 0.45);
     }
-    if (progress > 0.3 && progress < 0.52) {
-      ctx.fillStyle = 'rgba(255,255,255,.16)';
-      ctx.fillRect(0, 0, w, h);
-      drawCaption(w, h, '魚たちと謎のスローモーション');
-    }
+  }
+
+  if (progress < 0.24) {
+    const leap = progress / 0.24;
+    drawCharacter(pentaX, h * 0.73 - Math.sin(leap * Math.PI) * 45, 'penta', time, 0, leap > 0.25 ? 'fall' : 'walk', leap);
+    drawSplash(w, h, pentaX, surface + 4, leap, 0.8);
   } else {
-    const splashProgress = Math.min(1, (progress - 0.5) * 3);
-    drawSplash(w, h, w * 0.72, h * 0.65, splashProgress, rich ? 1.4 : 1);
-    for (let i = 0; i < fishCount; i++) {
-      const angle = (i / fishCount) * Math.PI * 2 + time * 0.15;
-      const radius = 30 + (i % 3) * 14;
-      const fishX = w * 0.72 + Math.cos(angle) * radius;
-      const fishY = h * 0.62 + Math.sin(angle) * radius * 0.36;
-      drawFish(fishX, fishY, 0.85, i % 2 ? '#f2c65d' : '#a9d8d0');
+    const race = Math.min(1, (progress - 0.24) / 0.62);
+    const dolphinY = surface + 18 + Math.sin(time * 4) * 4;
+    drawDolphin(pentaX - 10, dolphinY, 1.05, '#74bfcc');
+    drawCharacter(pentaX - 30, dolphinY - 5, 'penta', time, 0, progress > 0.86 ? 'proud' : 'happy');
+    ctx.strokeStyle = grand ? '#ffe4a0' : 'rgba(255,255,255,.65)';
+    ctx.lineWidth = grand ? 5 : 2;
+    ctx.beginPath();
+    ctx.moveTo(pentaX - 115 - race * 70, dolphinY + 13);
+    ctx.lineTo(pentaX - 55, dolphinY + 13);
+    ctx.stroke();
+    if (progress > 0.72) {
+      const finishX = w * 0.84;
+      ctx.fillStyle = '#fff4d3';
+      ctx.fillRect(finishX, h * 0.51, 5, h * 0.18);
+      ctx.fillStyle = '#df6158';
+      ctx.fillRect(finishX, h * 0.51, 68, 18);
+      if (grand) {
+        for (let i = 0; i < 12; i++) {
+          pixel((i * 73 + Math.floor(time * 35)) % w, (i * 37 + Math.floor(time * 19)) % Math.max(1, Math.floor(h * 0.7)), 4, 5, i % 2 ? '#ffe078' : '#fff');
+        }
+      }
     }
-    if (rich) {
-      ctx.strokeStyle = 'rgba(255,222,140,.9)';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.arc(w * 0.73, h * 0.61, 58, Math.PI, Math.PI * 2);
-      ctx.stroke();
-    }
-    if (progress > 0.86) {
-      drawCharacter(w * 0.72, h * 0.65, 'penta', time, 0, 'walk');
-      drawFish(w * 0.72 - 5, h * 0.65 - 61, 0.9);
-      drawCaption(w, h, '魚側に行くな！！');
-    }
+  }
+  if (progress > 0.58) {
+    drawCaption(w, h, progress > 0.88 && grand ? 'ペン太、イルカに勝った！？' : 'イルカとの泳ぎ対決');
   }
 }
 
 function drawBeachFinale(w, h, time, progress) {
-  const x = w * 0.69;
-  const ground = h * 0.78;
-  const high = state.artResult?.total >= 10300;
-  const gulls = state.gullCount;
-  if (progress < 0.64) {
-    drawCharacter(w * 0.58, ground, 'perry', time, 0.7);
-    drawCharacter(w * 0.63, ground, 'tokisuke', time, 0.9);
-    drawCharacter(x, ground, 'penta', time, 0.4);
-    const alreadySubmerged = Math.max(0, Math.min(1, (state.elapsed / state.duration - 0.42) / 0.58));
-    const submerge = alreadySubmerged + (1 - alreadySubmerged) * Math.max(0, Math.min(1, progress / 0.48));
-    const surface = ground + 8 - submerge * 64;
-    ctx.fillStyle = 'rgba(47,151,171,.86)';
-    ctx.fillRect(w * 0.43, surface, w * 0.57, h - surface);
+  const x = w * 0.52;
+  const shoreX = w * 0.48;
+  const waterline = h * 0.67;
+  ctx.fillStyle = '#439fae';
+  ctx.fillRect(shoreX, waterline, w - shoreX, h - waterline);
+  ctx.fillStyle = '#eccb93';
+  ctx.beginPath();
+  ctx.moveTo(0, h * 0.68);
+  ctx.lineTo(shoreX, h * 0.84);
+  ctx.lineTo(shoreX, h);
+  ctx.lineTo(0, h);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#fff0c9';
+  ctx.fillRect(shoreX, waterline - 4, w - shoreX, 7);
+
+  if (progress < 0.43) {
+    drawCharacter(w * 0.2, h * 0.77, 'perry', time, 0.5);
+    drawCharacter(w * 0.28, h * 0.77, 'tokisuke', time, 0.6);
+    const submerge = Math.min(1, progress / 0.43);
+    const sinkingGround = h * (0.71 + submerge * 0.23);
+    drawCharacter(x, sinkingGround, 'penta', time, 0, 'walk');
+    ctx.fillStyle = 'rgba(47,151,171,.9)';
+    ctx.fillRect(shoreX, waterline, w - shoreX, h - waterline);
+    ctx.fillRect(x - 25, waterline, 50, h - waterline);
     ctx.fillStyle = '#d7faf1';
     for (let wave = 0; wave < 6; wave++) {
-      ctx.fillRect(w * 0.44 + ((time * 24 + wave * 69) % (w * 0.54)), surface + wave * 7, 24, 2);
+      ctx.fillRect(shoreX + ((time * 24 + wave * 69) % Math.max(1, w - shoreX)), waterline + wave * 7, 24, 2);
     }
-    if (progress > 0.52) {
-      ctx.strokeStyle = 'rgba(235,255,248,.8)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.ellipse(x, surface + 3, 14 + (progress - 0.52) * 100, 4, 0, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    if (progress > 0.56) drawCaption(w, h, '……妙に静かな時間');
+    if (progress > 0.32) drawCaption(w, h, '……妙に静かな時間');
+    return;
+  }
+
+  const rescue = Math.max(0, Math.min(1, (progress - 0.43) / 0.48));
+  const turtleY = h * (1.12 - rescue * 0.42);
+  drawTurtle(x - 4, turtleY, 1.15);
+  const helpers = Math.floor(state.stageQuality / 2);
+  for (let i = 0; i < helpers; i++) {
+    const side = i % 2 ? 1 : -1;
+    drawTurtle(x + side * (55 + Math.floor(i / 2) * 34), turtleY + 13, 0.48);
+  }
+  if (rescue < 0.84) {
+    drawCharacter(w * 0.2, h * 0.77, 'perry', time, 0.5);
+    drawCharacter(w * 0.28, h * 0.77, 'tokisuke', time, 0.6);
+    drawCharacter(x - 12, turtleY - 14, 'penta', time, 0, rescue > 0.55 ? 'happy' : 'walk');
+    if (progress > 0.57) drawCaption(w, h, `カメが救助中${helpers ? `（仲間 ${helpers}匹）` : ''}`);
   } else {
-    const rescue = Math.min(1, (progress - 0.64) / 0.25);
-    const landX = w * (0.69 - rescue * 0.24);
-    const landY = ground - Math.sin(rescue * Math.PI) * 100;
-    ctx.fillStyle = 'rgba(47,151,171,.86)';
-    ctx.fillRect(w * 0.43, h * 0.72, w * 0.57, h * 0.28);
-    ctx.fillStyle = '#d7faf1';
-    ctx.fillRect(w * 0.44, h * 0.72, w * 0.56, 4);
-    const visibleGulls = Math.min(gulls, Math.ceil(rescue * gulls));
-    for (let i = 0; i < visibleGulls; i++) {
-      const angle = (i / Math.max(gulls, 1)) * Math.PI * 2 + time * (0.22 + (i % 5) * 0.015);
-      const radius = 28 + (i % 6) * (high ? 10 : 6);
-      const gx = x + Math.cos(angle) * radius - rescue * 85;
-      const gy = h * 0.55 + Math.sin(angle) * radius * 0.6 - rescue * 28;
-      drawGull(gx, gy, time + i * 0.4);
-    }
-    if (progress < 0.92) {
-      drawSpinningPenta(landX, landY - 28, time, rescue * 0.45, 0.3);
-      drawCaption(w, h, `ウミネコ ${visibleGulls}羽が救助中`);
-    } else {
-      drawCharacter(landX, ground, 'penta', time, 0);
-      drawCharacter(landX - 56, ground, 'tokisuke', time, 0);
-      drawCharacter(landX - 112, ground, 'perry', time, 0);
-      drawCaption(w, h, 'ウミネコに迷惑かけんな！');
-    }
+    const landX = w * 0.41;
+    const ground = h * 0.77;
+    drawCharacter(landX, ground, 'penta', time, 0, 'happy');
+    drawCharacter(landX - 58, ground, 'tokisuke', time, 0, 'happy');
+    drawCharacter(landX - 112, ground, 'perry', time, 0, 'happy');
+    drawCaption(w, h, 'カメに迷惑かけんな！');
   }
 }
 
 function drawLighthouseFinale(w, h, time, progress) {
-  const rich = state.artResult?.total >= 10300;
-  const x = w * (0.54 + Math.sin(progress * Math.PI * 3) * 0.12);
-  const y = h * (0.62 - Math.sin(progress * Math.PI) * 0.35);
-  const trailColors = rich
-    ? ['#ff6b5d', '#ffd467', '#8ee6ce', '#7eb7ff', '#d49cff']
-    : ['#fff0a8', '#b9f4ed', '#fff'];
-  ctx.save();
-  ctx.lineWidth = rich ? 5 : 3;
-  for (let i = 0; i < trailColors.length; i++) {
-    ctx.strokeStyle = trailColors[i];
-    ctx.globalAlpha = 0.75 - i * 0.08;
-    ctx.beginPath();
-    ctx.moveTo(x - 85 - i * 7, y + 40 + i * 4);
-    ctx.quadraticCurveTo(x - 35, y + 92 + Math.sin(time + i) * 8, x + 5, y + 29);
-    ctx.stroke();
+  const grand = state.divePresses >= 8;
+  drawLighthouseBackground(w, h, time, 0);
+  const towerX = w * 0.67;
+  const deckY = h * 0.23 + 90;
+  const slide = Math.min(1, progress / 0.76);
+  const wallX = towerX + 52;
+  drawCharacter(towerX - 56, deckY, 'perry', time, 1);
+  drawCharacter(towerX - 8, deckY, 'tokisuke', time, 1);
+
+  ctx.strokeStyle = grand ? '#ffe4a0' : '#f5f0df';
+  ctx.lineWidth = grand ? 7 : 4;
+  ctx.beginPath();
+  ctx.moveTo(wallX - 5, deckY + 18);
+  ctx.lineTo(wallX + 3, h * 0.72);
+  ctx.stroke();
+  const pentaY = deckY + slide * h * 0.42;
+  if (progress < 0.89) {
+    drawCharacter(wallX, pentaY + 29, 'penta', time, 0, 'wallslide', slide);
+    for (let i = 0; i < (grand ? 8 : 3); i++) {
+      const sparkX = wallX + Math.sin(time * 5 + i) * (14 + i * 2);
+      const sparkY = pentaY - (i * 31 + Math.floor(time * 16) % 31);
+      pixel(sparkX, sparkY, 4, 4, grand && i % 2 ? '#f6a8e8' : '#fff1a8');
+    }
+    if (progress > 0.3) drawCaption(w, h, '灯台の壁をすべり落ちる！');
   }
-  ctx.restore();
-  const birds = rich ? 12 : 5;
-  for (let i = 0; i < birds; i++) {
-    const angle = time * 1.4 + (i / birds) * Math.PI * 2;
-    drawGull(x + Math.cos(angle) * (45 + (i % 3) * 8), y - 25 + Math.sin(angle) * 27, time + i);
+  const seaX = wallX + 24;
+  if (progress > 0.76) {
+    const splash = Math.min(1, (progress - 0.76) / 0.15);
+    drawSplash(w, h, seaX, h * 0.76, splash, grand ? 1.65 : 1);
   }
-  drawSpinningPenta(x, y, time, progress, rich ? 3 : 1.5);
-  if (progress > 0.58) {
-    const splash = Math.min(1, (progress - 0.58) / 0.23);
-    drawSplash(w, h, w * 0.65, h * 0.75, splash, rich ? 1.7 : 1);
-  }
-  if (progress > 0.82) {
+  if (progress > 0.89) {
     ctx.fillStyle = '#f0d477';
     ctx.beginPath();
-    ctx.ellipse(w * 0.65, h * 0.74, 30, 9, 0, 0, Math.PI * 2);
+    ctx.ellipse(seaX, h * 0.76, 33, 10, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = '#fff2bb';
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.ellipse(w * 0.65, h * 0.72, 30, 8, 0, 0, Math.PI * 2);
+    ctx.ellipse(seaX, h * 0.73, 33, 8, 0, 0, Math.PI * 2);
     ctx.stroke();
-    drawCharacter(w * 0.65, h * 0.74, 'penta', time, 0);
-    if (rich) {
+    drawCharacter(seaX, h * 0.76, 'penta', time, 0, grand ? 'proud' : 'happy');
+    if (grand) {
       for (let i = 0; i < 18; i++) {
         const fx = (i * 73 + Math.floor(time * 42)) % w;
         const fy = (i * 37 + Math.floor(time * 25)) % Math.max(1, Math.floor(h * 0.8));
-        pixel(fx, fy, 4, 5, trailColors[i % trailColors.length]);
+        pixel(fx, fy, 4, 5, i % 2 ? '#ffe078' : '#fff');
       }
-      drawCaption(w, h, '本日の空中演出、満点！');
-    } else {
-      drawCaption(w, h, '浮き輪で無事帰還');
     }
-  } else if (progress > 0.3) {
-    drawCaption(w, h, rich ? '虹色の軌跡、追加！' : '灯台を背景に大回転！');
+    drawCaption(w, h, grand ? '灯台ウォールライド、満点！' : '浮き輪で無事帰還');
   }
 }
 
@@ -1109,11 +1312,11 @@ function prepareStageAssessment() {
   const flow = (state.taunts * 0.58) + (state.conversationIndex >= 4 ? 0.65 : 0) + Math.random() * 1.25;
   state.stageQuality = Math.max(0, Math.min(3, Math.floor(flow)));
   if (state.stageId === 'harbor') {
-    const sync = Math.min(99, 48 + state.stageQuality * 15 + Math.floor(Math.random() * 8));
-    state.stageAssessment = `${label}：${sync}%`;
+    const results = ['イルカに完敗', '水しぶき賞', '鼻先の接戦', 'まさかの一着！'];
+    state.stageAssessment = `${label}：${results[state.stageQuality]}`;
   } else if (state.stageId === 'beach') {
-    state.gullCount = 5 + state.stageQuality * 6;
-    state.stageAssessment = `${label}：${state.gullCount}羽`;
+    const rescues = ['甲羅でひと休み', '無事に救助', '仲間も加勢', '大救助隊が出動'];
+    state.stageAssessment = `${label}：${rescues[state.stageQuality]}`;
   } else {
     const ratings = ['一回転', 'なかなかの二回転', '鳥との編隊飛行', '虹色三回転・満点級'];
     state.stageAssessment = `${label}：${ratings[state.stageQuality]}`;
@@ -1127,36 +1330,46 @@ function render(time) {
     ? state.elapsed
     : state.mode === 'title' ? 0 : state.elapsed;
   const walkProgress = Math.min(1, state.walkElapsed / state.duration);
+
+  if (state.stageId === 'lighthouse' && state.mode === 'intro') {
+    const introProgress = Math.max(0, Math.min(1, (time * 1000 - state.introStarted) / 2400));
+    drawLighthouseBackground(w, h, time, introProgress);
+    drawLighthouseIntroCast(w, h, time, introProgress);
+    drawCaption(w, h, introProgress < 0.65 ? '灯台のてっぺんへズーム！' : 'さあ、展望台ロケ開始');
+    return;
+  }
+
   if (state.stageId === 'dike') drawBackground(w, h, elapsed, walkProgress);
   else if (state.stageId === 'harbor') drawHarborBackground(w, h, elapsed, walkProgress);
   else if (state.stageId === 'beach') drawBeachBackground(w, h, elapsed, walkProgress);
-  else drawLighthouseBackground(w, h, elapsed, walkProgress);
+  else drawLighthouseBackground(w, h, elapsed, state.mode === 'title' ? 0 : 1);
+  const pentaX = w * 0.5;
   let ground = h * 0.78;
-  let baseX = w * 0.25 + walkProgress * w * 0.38;
   if (state.stageId === 'harbor') {
     const boarding = Math.max(0, Math.min(1, (walkProgress - 0.25) / 0.2));
-    ground = h * (0.76 - boarding * 0.15) + Math.sin(time * 1.8) * boarding * 3;
-    baseX = w * (0.22 + walkProgress * 0.38);
+    ground = h * (0.75 - boarding * 0.08) + Math.sin(time * 1.8) * boarding * 3;
   } else if (state.stageId === 'beach') {
-    baseX = w * (0.23 + walkProgress * 0.36);
+    const shoreX = w * 1.12 - walkProgress * w * 0.64;
+    const slope = Math.max(0, Math.min(1, (walkProgress - 0.58) / 0.3));
+    const slopeAtPenta = Math.max(0, Math.min(1, pentaX / Math.max(shoreX, 1)));
+    ground = h * 0.68 + slope * h * 0.2 * slopeAtPenta;
   } else if (state.stageId === 'lighthouse') {
-    ground = h * (0.78 - walkProgress * 0.18);
-    baseX = w * (0.29 + walkProgress * 0.12);
+    ground = h * 0.23;
   }
   const panic = state.mode === 'playing' ? Math.max(0, 1 - (state.duration - state.walkElapsed) / 5) : 0;
   const diveProgress = state.mode === 'diving'
     ? Math.max(0, Math.min(1, (time * 1000 - state.diveStarted) / stage.finaleDuration))
     : 0;
-  const edgeX = w * 1.12 - walkProgress * w * 0.37;
+  const edgeX = w * 1.12 - walkProgress * w * 0.6;
   let pentaPose = 'walk';
   let tokisukePose = 'walk';
-  let pentaX = baseX + 104;
-  let tokisukeX = baseX + 52;
-  const perryX = baseX;
+  let characterPentaX = pentaX;
+  let tokisukeX = pentaX - 52;
+  const perryX = pentaX - 104;
   if (state.mode === 'stopping') {
     pentaPose = 'brace';
     tokisukePose = 'grab';
-    pentaX -= 8;
+    characterPentaX -= 8;
     tokisukeX -= 23;
   }
   const stageFinale = state.mode === 'diving' && state.stageId !== 'dike';
@@ -1170,15 +1383,16 @@ function render(time) {
     const reaction = state.mode === 'diving' ? 1 : panic;
     drawCharacter(perryX, ground, 'perry', time, reaction * 0.8);
     drawCharacter(tokisukeX, ground, 'tokisuke', time, reaction, tokisukePose);
-    drawCharacter(pentaX, ground, 'penta', time, 0, pentaPose, diveProgress);
+    drawCharacter(characterPentaX, ground, 'penta', time, 0, pentaPose, diveProgress);
     if (state.stageId === 'beach' && state.mode !== 'diving') {
-      drawBeachWalkWater(w, h, pentaX, ground, walkProgress, time);
+      const shoreX = w * 1.12 - walkProgress * w * 0.64;
+      drawBeachWalkWater(w, h, characterPentaX, ground, walkProgress, time, shoreX);
     }
 
     const activeLine = state.tauntHoldActive ? state.tauntLine : state.currentLine;
     if (activeLine && state.mode === 'playing') {
       const speakerX = {
-        'ペン太': pentaX,
+        'ペン太': characterPentaX,
         'トキ助': tokisukeX,
         'ペリー': perryX
       }[activeLine[0]] ?? tokisukeX;
@@ -1219,16 +1433,22 @@ function render(time) {
   }
 
   if (state.mode === 'title') {
-    drawCharacter(w * 0.39, ground, 'perry', time, 0);
-    drawCharacter(w * 0.5, ground, 'tokisuke', time, 0);
-    drawCharacter(w * 0.61, ground, 'penta', time, 0);
+    drawCharacter(w * 0.34, ground, 'perry', time, 0);
+    drawCharacter(w * 0.42, ground, 'tokisuke', time, 0);
+    drawCharacter(w * 0.5, ground, 'penta', time, 0);
   }
 }
 
 function tick(now) {
   const delta = Math.min((now - state.lastFrame) / 1000, 0.05);
   state.lastFrame = now;
-  if (state.mode === 'playing') {
+  if (state.mode === 'intro') {
+    if (now - state.introStarted >= 2400) {
+      state.mode = 'playing';
+      phaseLabel.textContent = 'ロケ中';
+      tauntButton.classList.remove('hidden');
+    }
+  } else if (state.mode === 'playing') {
     const alertLines = STAGE_ALERT_LINES[state.stageId];
     const previousElapsed = state.elapsed;
     state.elapsed += delta;
