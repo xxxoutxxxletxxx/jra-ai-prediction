@@ -20,11 +20,11 @@ const soundToggle = document.querySelector('#sound-toggle');
 
 const GAME = Object.freeze({ width: 960, speed: 142, safeTime: 19, minTime: 17 });
 const ALERT_LINES = [
-  ['ノブ', '……どこ行くん？'],
-  ['大悟', 'いや、別に'],
-  ['ノブ', 'もう海やで？'],
-  ['大悟', '知っとるよ'],
-  ['ノブ', '知っとるんかい！']
+  ['トキ助', '……どこ行くん？'],
+  ['ペン太', 'いや、別に'],
+  ['トキ助', 'もう海やで？'],
+  ['ペン太', '知っとるよ'],
+  ['トキ助', '知っとるんかい！']
 ];
 const state = {
   mode: 'title', lastFrame: 0, elapsed: 0, duration: 19, conversation: [],
@@ -113,7 +113,7 @@ function showResult(score, grade, remaining, isDive = false) {
     <p class="result-kicker">${isDive ? 'まさかの展開' : 'STOP RESULT'}</p>
     <h2>${isDive ? '失敗……？' : grade}</h2>
     <div class="result-score">${score.toLocaleString('ja-JP')}<small>点</small></div>
-    <p class="result-note">${isDive ? '大悟、画面の向こうへ。' : grade}</p>
+    <p class="result-note">${isDive ? 'ペン太、画面の向こうへ。' : grade}</p>
     <div class="result-meta">
       <span>${isDive ? '飛び込み' : '残り時間'}<b>${isDive ? '—' : `${Math.max(remaining, 0).toFixed(2)}秒`}</b></span>
       <span>ベスト<b>${state.best.toLocaleString('ja-JP')}点</b></span>
@@ -131,7 +131,7 @@ function stopDaigo() {
   const result = scoreStop(remaining);
   state.stopRemaining = remaining;
   state.mode = 'stopping';
-  phaseLabel.textContent = 'ノブ、確保！';
+  phaseLabel.textContent = 'トキ助、確保！';
   tapHint.classList.add('hidden');
   playTone(remaining < 0.2 ? 880 : 540, 0.18);
   state.stopEnd = performance.now() + 1150;
@@ -156,7 +156,7 @@ function taunt() {
 }
 
 function endDive() {
-  const retortSync = state.currentLine?.[0] === 'ノブ';
+  const retortSync = state.currentLine?.[0] === 'トキ助';
   const art = calculateArtScore({
     conversationProgress: state.conversationIndex + 1,
     tauntCount: state.taunts,
@@ -307,51 +307,93 @@ function pixel(x, y, width, height, color) {
 }
 
 function drawCharacter(x, ground, kind, time, panic = 0, pose = 'walk') {
-  const isDaigo = kind === 'daigo';
-  const bob = pose === 'walk' ? Math.round(Math.sin(time * 8 + (isDaigo ? 0 : 1)) * 2) : 0;
-  const cx = x;
-  const y = ground - 54 + bob;
-  const shirt = isDaigo ? '#d69245' : '#f1f0e9';
-  const pants = isDaigo ? '#34485b' : '#47727c';
-  const step = pose === 'walk' ? Math.sin(time * (8 + panic * 9) + (isDaigo ? 0 : 1)) : 0;
+  const phase = kind === 'penta' ? 0 : kind === 'tokisuke' ? 1 : 2;
+  const step = pose === 'walk' ? Math.sin(time * (8 + panic * 9) + phase) : 0;
+  const bob = pose === 'walk' ? Math.round(Math.sin(time * 8 + phase) * 2) : 0;
+  const falling = pose === 'fall';
+  const anchorY = ground - 29 + bob + (falling ? -17 + Math.abs(Math.sin(time * 12)) * 9 : 0);
+  const rotation = falling ? Math.sin(time * 13) * 0.42 : 0;
+  const footLift = Math.round(step * 3);
+  const p = (dx, dy, width, height, color) => pixel(dx, dy, width, height, color);
 
-  pixel(cx - 16, y + 13, 32, 27, shirt);
-  pixel(cx - 14, y + 15, 5, 23, isDaigo ? '#bd7439' : '#d1d0c8');
-  pixel(cx - 11, y - 1, 22, 18, '#e8b88b');
-  pixel(cx - 13, y - 8, 26, 13, isDaigo ? '#252b33' : '#262d34');
-  pixel(cx - 15, y - 3, 7, 7, isDaigo ? '#252b33' : '#262d34');
-  pixel(cx - 9, y + 3, 3, 3, '#222a32');
-  pixel(cx + 5, y + 3, 3, 3, '#222a32');
-  pixel(cx - 5, y + 10, 10, 2, '#8a4c44');
-  if (isDaigo) pixel(cx + 3, y + 12, 6, 3, '#f2d4a0');
-  if (!isDaigo) {
-    pixel(cx - 12, y + 9, 6, 3, '#d48671');
-    pixel(cx + 5, y + 9, 6, 3, '#d48671');
+  ctx.fillStyle = 'rgba(25, 48, 57, .2)';
+  ctx.beginPath();
+  ctx.ellipse(x, ground - 1, 24, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.save();
+  ctx.translate(x, anchorY);
+  ctx.rotate(rotation);
+
+  if (kind === 'penta') {
+    p(-14, 20 + Math.max(0, footLift), 12, 6, '#f5ca58');
+    p(3, 20 + Math.max(0, -footLift), 12, 6, '#f5ca58');
+    p(-25, -5 + Math.round(step * 5), 10, 19, '#34415f');
+    p(15, -5 - Math.round(step * 5), 10, 19, '#34415f');
+    p(-19, -10, 38, 31, '#34415f');
+    p(-15, -30, 30, 25, '#34415f');
+    p(-13, -8, 26, 27, '#fff8e9');
+    p(-14, -24, 28, 17, '#fff8e9');
+    p(-11, -18, 8, 11, '#1d2b49');
+    p(3, -18, 8, 11, '#1d2b49');
+    p(-9, -16, 3, 5, '#fff');
+    p(5, -16, 3, 5, '#fff');
+    p(-7, -13, 3, 4, '#6385c7');
+    p(7, -13, 3, 4, '#6385c7');
+    p(-2, -5, 7, 5, '#f5c64c');
+    p(-21, -3, 42, 7, '#65779d');
+    p(-3, 2, 9, 10, '#65779d');
+    p(3, 8, 6, 5, '#8292b5');
+  } else if (kind === 'tokisuke') {
+    p(-13, 20 + Math.max(0, footLift), 11, 6, '#f3bd51');
+    p(3, 20 + Math.max(0, -footLift), 11, 6, '#f3bd51');
+    p(-23, -5 + Math.round(step * 5), 10, 17, '#fff8ed');
+    p(14, -5 - Math.round(step * 5), 10, 17, '#fff8ed');
+    p(-18, -13, 36, 34, '#fff8ed');
+    p(-16, -25, 32, 23, '#fff8ed');
+    p(-10, -34, 8, 12, '#ef8b9b');
+    p(-3, -39, 8, 17, '#ef8b9b');
+    p(4, -35, 9, 12, '#ef8b9b');
+    p(12, -14, 13, 7, '#f6c451');
+    p(17, -8, 9, 5, '#e9a23c');
+    p(-10, -17, 4, 6, '#30354a');
+    p(4, -17, 4, 6, '#30354a');
+    p(-14, -8, 5, 3, '#ef9ba5');
+    p(8, -8, 5, 3, '#ef9ba5');
+    p(-20, -3, 40, 7, '#d67989');
+    p(4, 2, 8, 10, '#d67989');
+    p(-22, 1, 9, 5, '#f6c7cf');
+    if (pose === 'grab') {
+      p(16, -3, 18, 6, '#fff8ed');
+      p(29, -2, 8, 6, '#ef9ba5');
+    }
+  } else {
+    p(-13, 20 + Math.max(0, footLift), 11, 6, '#f1bd4d');
+    p(4, 20 + Math.max(0, -footLift), 11, 6, '#f1bd4d');
+    p(-23, -4 + Math.round(step * 5), 10, 18, '#fff8ed');
+    p(14, -4 - Math.round(step * 5), 10, 18, '#fff8ed');
+    p(-18, -12, 36, 33, '#fff8ed');
+    p(-16, -29, 32, 24, '#fff8ed');
+    p(-11, -24, 23, 16, '#fff8ed');
+    p(-8, -21, 4, 6, '#293148');
+    p(-6, -20, 2, 2, '#fff');
+    p(8, -18, 27, 9, '#e9a34b');
+    p(12, -10, 25, 10, '#f7c95d');
+    p(15, -5, 18, 4, '#eaa63f');
+    p(-13, -4, 26, 7, '#536894');
+    p(-10, 2, 20, 17, '#536894');
+    p(-16, 8, 12, 9, '#435780');
+    p(4, 7, 10, 6, '#7588b4');
   }
 
-  if (pose === 'fall' && isDaigo) {
-    pixel(cx - 19, y + 43, 16, 7, pants);
-    pixel(cx + 4, y + 43, 16, 7, pants);
-    pixel(cx - 24, y + 48, 14, 5, '#263643');
-    pixel(cx + 11, y + 48, 14, 5, '#263643');
-    return;
+  if (pose === 'fall') {
+    p(-26, -35, 5, 4, '#9deaf3');
+    p(23, -30, 4, 4, '#9deaf3');
   }
-
-  const armSwing = pose === 'walk' ? Math.round(step * 6) : 0;
-  pixel(cx - 20, y + 20 + armSwing, 5, 16, shirt);
-  pixel(cx + 15, y + 20 - armSwing, 5, 16, shirt);
-  if (pose === 'grab' && !isDaigo) {
-    pixel(cx + 4, y + 13, 22, 5, shirt);
-    pixel(cx + 24, y + 10, 8, 6, '#e8b88b');
+  if (panic > 0 && kind === 'tokisuke') {
+    p(-22, -40, 4, 4, '#92dce9');
+    p(19, -37, 3, 3, '#92dce9');
   }
-  pixel(cx - 12, y + 39, 10, 10 + Math.max(0, Math.round(step * 3)), pants);
-  pixel(cx + 2, y + 39, 10, 10 - Math.min(0, Math.round(step * 3)), pants);
-  pixel(cx - 14, y + 48 + Math.max(0, Math.round(step * 3)), 14, 5, '#263643');
-  pixel(cx + 1, y + 48 - Math.min(0, Math.round(step * 3)), 14, 5, '#263643');
-  if (!isDaigo && panic > 0) {
-    pixel(cx - 13, y - 14, 4, 4, '#a7eaff');
-    pixel(cx + 12, y - 18, 3, 3, '#a7eaff');
-  }
+  ctx.restore();
 }
 
 function drawSpeech(x, y, name, text, w, h) {
@@ -364,7 +406,7 @@ function drawSpeech(x, y, name, text, w, h) {
   const left = Math.max(10, Math.min(w - boxW - 10, x - boxW / 2));
   const top = Math.max(75, y - boxH - 18);
   ctx.fillStyle = 'rgba(255, 250, 232, .97)';
-  ctx.strokeStyle = name === '大悟' ? '#b76435' : '#397886';
+  ctx.strokeStyle = name === 'ペン太' ? '#34415f' : name === 'ペリー' ? '#536894' : '#d67989';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.roundRect(left, top, boxW, boxH, 6);
@@ -413,23 +455,29 @@ function render(time) {
   const ground = h * 0.78;
   const baseX = w * 0.25 + walkProgress * w * 0.38;
   const panic = state.mode === 'playing' ? Math.max(0, 1 - (state.duration - elapsed) / 5) : 0;
-  let daigoPose = 'walk';
-  let nobuPose = 'walk';
-  let daigoX = baseX;
-  let nobuX = baseX + 78;
+  let pentaPose = 'walk';
+  let tokisukePose = 'walk';
+  let pentaX = baseX + 104;
+  let tokisukeX = baseX + 52;
+  const perryX = baseX;
   if (state.mode === 'stopping') {
-    daigoPose = 'grab';
-    nobuPose = 'grab';
-    daigoX -= 8;
-    nobuX -= 31;
+    pentaPose = 'brace';
+    tokisukePose = 'grab';
+    pentaX -= 8;
+    tokisukeX -= 23;
   }
-  if (state.mode === 'diving' && elapsed - state.duration > 0.15) daigoPose = 'fall';
-  drawCharacter(daigoX, ground, 'daigo', time, 0, daigoPose);
-  drawCharacter(nobuX, ground, 'nobu', time, panic, nobuPose);
+  if (state.mode === 'diving' && time * 1000 - state.diveStarted > 150) pentaPose = 'fall';
+  drawCharacter(perryX, ground, 'perry', time, panic * 0.35);
+  drawCharacter(tokisukeX, ground, 'tokisuke', time, panic, tokisukePose);
+  drawCharacter(pentaX, ground, 'penta', time, 0, pentaPose);
 
   if (state.currentLine && state.mode === 'playing') {
-    const isDaigo = state.currentLine[0] === '大悟';
-    drawSpeech(isDaigo ? daigoX : nobuX, ground - 55, state.currentLine[0], state.currentLine[1], w, h);
+    const speakerX = {
+      'ペン太': pentaX,
+      'トキ助': tokisukeX,
+      'ペリー': perryX
+    }[state.currentLine[0]] ?? tokisukeX;
+    drawSpeech(speakerX, ground - 63, state.currentLine[0], state.currentLine[1], w, h);
   }
   if (state.tauntText && state.elapsed < state.tauntUntil && state.mode === 'playing') drawCaption(w, h, state.tauntText);
 
@@ -461,8 +509,9 @@ function render(time) {
   }
 
   if (state.mode === 'title') {
-    drawCharacter(w * 0.39, ground, 'daigo', time, 0);
-    drawCharacter(w * 0.51, ground, 'nobu', time, 0);
+    drawCharacter(w * 0.39, ground, 'perry', time, 0);
+    drawCharacter(w * 0.5, ground, 'tokisuke', time, 0);
+    drawCharacter(w * 0.61, ground, 'penta', time, 0);
   }
 }
 
@@ -475,7 +524,7 @@ function tick(now) {
       state.conversationIndex += 1;
       state.currentLine = state.conversation[state.conversationIndex % state.conversation.length];
       state.nextLineAt += 1.58 + Math.random() * 0.36;
-      if (state.currentLine[0] === 'ノブ') playTone(380, 0.045);
+      if (state.currentLine[0] === 'トキ助') playTone(380, 0.045);
     }
     if (state.elapsed >= state.duration - 5 && !state.warningPlayed) {
       state.warningPlayed = true;
@@ -489,7 +538,7 @@ function tick(now) {
       state.alertIndex += 1;
       state.currentLine = ALERT_LINES[state.alertIndex];
       state.nextAlertAt += 0.8;
-      if (state.currentLine[0] === 'ノブ') playTone(430, 0.06);
+      if (state.currentLine[0] === 'トキ助') playTone(430, 0.06);
     }
     if (state.duration - state.elapsed <= 5 && state.duration - state.elapsed > 0) {
       tapHint.classList.remove('hidden');
@@ -500,7 +549,7 @@ function tick(now) {
       state.special = state.taunts >= 2 || state.conversationIndex >= 4;
       phaseLabel.textContent = 'まさかの展開';
       tapHint.classList.add('hidden');
-      state.currentLine = state.conversation[state.conversationIndex % state.conversation.length];
+      state.currentLine = ALERT_LINES[state.alertIndex];
       playTone(state.diveStyle === 4 ? 880 : 140, 0.55, state.diveStyle === 4 ? 'triangle' : 'sawtooth', 0.035);
     }
   } else if (state.mode === 'stopping' && now >= state.stopEnd) {
