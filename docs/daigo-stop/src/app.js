@@ -1061,7 +1061,7 @@ function drawCharacter(x, ground, kind, time, panic = 0, pose = 'walk', diveProg
   ctx.restore();
 }
 
-function drawSpeech(x, y, name, text, w, h, tailUp = false) {
+function drawSpeech(x, y, name, text, w, h, tailUp = false, avoidStopPrompt = false) {
   if (!text) return;
   ctx.font = 'bold 15px "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif';
   const transform = ctx.getTransform();
@@ -1074,9 +1074,13 @@ function drawSpeech(x, y, name, text, w, h, tailUp = false) {
   const boxH = 43;
   const pointerX = Math.max(viewLeft + 7, Math.min(viewRight - 7, x));
   const left = Math.max(viewLeft + 10, Math.min(viewRight - boxW - 10, pointerX - boxW / 2));
-  const top = tailUp
+  const normalTop = tailUp
     ? Math.min((ctx.canvas.height - transform.f) / transform.d - boxH - 10, y + 18)
     : Math.max(75, y - boxH - 18);
+  const promptBottom = (h * 0.12 + 54) * viewportScale;
+  const minimumTop = avoidStopPrompt ? (promptBottom - transform.f) / transform.d : 75;
+  const maximumTop = (ctx.canvas.height - transform.f) / transform.d - boxH - 10;
+  const top = Math.min(maximumTop, Math.max(75, normalTop, minimumTop));
   ctx.fillStyle = 'rgba(255, 250, 232, .97)';
   ctx.strokeStyle = name === 'ペン太' ? '#34415f' : name === 'ペリー' ? '#536894' : '#d67989';
   ctx.lineWidth = 2;
@@ -1238,6 +1242,9 @@ function drawHarborFinale(w, h, time, progress) {
     sea.addColorStop(1, '#075184');
     ctx.fillStyle = sea;
     ctx.fillRect(0, 0, w, h);
+    if (progress < 0.34) {
+      drawSplash(w, h, landingX, landingY, 1 - (progress - 0.24) / 0.1, 0.8);
+    }
 
     ctx.save();
     ctx.globalAlpha = 0.13;
@@ -1279,10 +1286,13 @@ function drawHarborFinale(w, h, time, progress) {
     }
 
     const lead = (quality - 1.5) * 15;
-    const swimBob = Math.sin(time * 3.2) * 13;
-    const pentaX = w * (0.41 + swimProgress * 0.11) + lead;
+    const rescueProgress = Math.max(0, Math.min(1, (progress - 0.8) / 0.2));
+    const swimBob = Math.sin(time * 3.2) * 13 * (1 - rescueProgress);
+    const racePentaX = w * (0.41 + swimProgress * 0.11) + lead;
     const dolphinX = w * (0.59 + swimProgress * 0.09) - lead * 0.35;
-    const swimmerY = h * 0.56 + swimBob;
+    const rescuedPentaX = dolphinX - 30;
+    const pentaX = racePentaX + (rescuedPentaX - racePentaX) * rescueProgress;
+    const swimmerY = h * (0.56 - rescueProgress * 0.27) + swimBob;
     ctx.fillStyle = 'rgba(196, 255, 245, .16)';
     ctx.beginPath();
     ctx.ellipse(pentaX + 12, swimmerY + 4, 63, 31, 0, 0, Math.PI * 2);
@@ -1301,11 +1311,11 @@ function drawHarborFinale(w, h, time, progress) {
     drawDolphin(dolphinX, swimmerY + 9, portraitCanvas ? 1.9 : 2.05, '#54b6ca');
     drawCharacter(
       pentaX,
-      swimmerY + 35,
+      swimmerY + 35 - rescueProgress * 41,
       'penta',
       time * 1.6,
       0,
-      'walk',
+      rescueProgress > 0 ? 'happy' : 'walk',
       0,
       portraitCanvas ? 1.55 : 1.8
     );
@@ -1315,8 +1325,10 @@ function drawHarborFinale(w, h, time, progress) {
         pixel((i * 97 + Math.floor(time * 35)) % w, (i * 83 + Math.floor(time * 23)) % h, 4, 5, i % 2 ? '#ffe078' : '#fff');
       }
     }
-    if (progress > 0.58) {
-      drawCaption(w, h, progress > 0.88 && grand ? 'ペン太、イルカに勝った！？' : '大海原でイルカと泳ぎ対決！');
+    if (progress > 0.8) {
+      drawCaption(w, h, 'イルカがペン太を助けてくれた！');
+    } else if (progress > 0.58) {
+      drawCaption(w, h, grand ? 'ペン太、イルカに勝った！？' : '大海原でイルカと泳ぎ対決！');
     }
     return;
   }
@@ -1332,9 +1344,6 @@ function drawHarborFinale(w, h, time, progress) {
     const x = w * (0.04 + cycle * 0.94);
     const y = surface + 25 + lane * 25 + Math.sin(time * 5 + i) * 5;
     drawDolphin(x, y, i === 0 ? 1 : 0.72, i % 2 ? '#83cbd2' : '#a2d9d4');
-    if (progress < 0.5 && Math.sin(time * 5 + i) > 0.82) {
-      drawSplash(w, h, x, y - 10, 0.38, 0.45);
-    }
   }
 
   if (progress < 0.24) {
@@ -1498,7 +1507,7 @@ function prepareStageAssessment() {
   const flow = (state.taunts * 0.58) + (state.conversationIndex >= 4 ? 0.65 : 0) + Math.random() * 1.25;
   state.stageQuality = Math.max(0, Math.min(3, Math.floor(flow)));
   if (state.stageId === 'harbor') {
-    const results = ['イルカに完敗', '水しぶき賞', '鼻先の接戦', 'まさかの一着！'];
+    const results = ['イルカに救助された！', '泳ぎついでに救助！', '僅差で救助！', 'まさかの一着で救助！'];
     state.stageAssessment = `${label}：${results[state.stageQuality]}`;
   } else {
     const ratings = ['一回転', 'なかなかの二回転', '鳥との編隊飛行', '虹色三回転・満点級'];
@@ -1547,8 +1556,7 @@ function render(time) {
     : w * 0.5;
   let ground = h * 0.78;
   if (state.stageId === 'harbor') {
-    const boarding = Math.max(0, Math.min(1, (walkProgress - 0.25) / 0.2));
-    ground = h * (0.75 - boarding * 0.08) + Math.sin(time * 1.8) * boarding * 3;
+    ground = h * 0.71;
   } else if (state.stageId === 'lighthouse') {
     ground = h * 0.05 + 90;
   }
@@ -1602,7 +1610,8 @@ function render(time) {
           activeLine[1],
           w,
           h,
-          portraitCanvas && state.stageId === 'lighthouse'
+          portraitCanvas && state.stageId === 'lighthouse',
+          state.duration - state.walkElapsed <= 5
         );
     }
   }
