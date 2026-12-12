@@ -69,7 +69,7 @@ fi
 step "[3/6] RACEVERSE 学習準備(キャッシュ更新)"
 "$PYTHON" -m raceverse.cli --config configs/raceverse_weekly.yaml prepare || fail "raceverse prepare"
 
-step "[4/6] RACEVERSE Formation 4馬場予測"
+step "[4/6] RACEVERSE Formation Bias 4馬場予測"
 OUT_DIR="reports/raceverse/predict_${START_DATE//-/}_formation_bias_going_scenarios"
 [[ ! -e "$OUT_DIR" ]] || fail "予測成果物が既にあります。上書きしないため中止します: $OUT_DIR"
 "$PYTHON" -m raceverse.cli --config configs/raceverse_weekly.yaml predict \

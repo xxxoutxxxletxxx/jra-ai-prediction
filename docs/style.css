@@ -474,6 +474,69 @@ html, body {
   border-color: var(--accent);
 }
 
+.condition-roi-section {
+  margin-top: 24px;
+  padding: 16px 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.condition-roi-section h2 {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+}
+
+.condition-roi-note,
+.condition-roi-period,
+.condition-roi-empty {
+  color: var(--text-dim);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.condition-roi-model {
+  margin-top: 18px;
+}
+
+.condition-roi-model h3 {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.condition-roi-period {
+  margin: 4px 0 8px;
+}
+
+.condition-roi-table-wrap {
+  overflow-x: auto;
+}
+
+.condition-roi-table {
+  width: 100%;
+  min-width: 500px;
+  border-collapse: collapse;
+  font-size: 0.76rem;
+}
+
+.condition-roi-table th,
+.condition-roi-table td {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.condition-roi-table th {
+  color: var(--text-dim);
+  font-weight: 600;
+}
+
+.condition-roi-positive {
+  color: var(--good);
+  font-weight: 700;
+}
+
 .loading, .empty {
   color: var(--text-dim);
   padding: 20px 8px;

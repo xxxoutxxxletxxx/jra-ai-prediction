@@ -28,7 +28,7 @@ class UnifiedSiteDataTest(unittest.TestCase):
             "validation_note": "exploratory",
             "model_labels": {
                 RANKER_MODEL_ID: "Ranker B0",
-                RACEVERSE_MODEL_ID: "RACEVERSE Formation",
+                RACEVERSE_MODEL_ID: "RACEVERSE Formation Bias",
             },
             "models_by_track": {
                 "01": RACEVERSE_MODEL_ID,
@@ -103,8 +103,25 @@ class UnifiedSiteDataTest(unittest.TestCase):
         self.assertEqual(nakayama[0]["going_probabilities"]["yielding"], 0.3)
         self.assertEqual(nakayama[0]["going_bet_decisions"]["heavy"], "SKIP")
         self.assertEqual(hanshin[0]["model_id"], RACEVERSE_MODEL_ID)
+        self.assertEqual(hanshin[0]["model_label"], "RACEVERSE Formation Bias")
         self.assertEqual(hanshin[0]["going_probabilities"]["soft"], 0.2)
         self.assertEqual(date["recommendation"]["model_id"], RACEVERSE_MODEL_ID)
+
+    def test_accepts_ranker_probabilities_rounded_to_six_decimals(self):
+        rounded_probabilities = [0.0625] * 15 + [0.062499]
+        for going, _ in GOINGS:
+            self.ranker[going][self.ranker_key] = {
+                number: self._ranker_row(number, probability)
+                for number, probability in enumerate(rounded_probabilities, start=1)
+            }
+
+        payload = build_payload(self.ranker, self.raceverse, self.routing)
+        horses = payload["dates"]["2026-10-25"]["tracks"]["06"]["races"]["1"]
+
+        self.assertAlmostEqual(
+            sum(horse["going_probabilities"]["soft"] for horse in horses),
+            0.999999,
+        )
 
     def test_selected_ranker_race_requires_each_going_scenario(self):
         del self.ranker[4][self.ranker_key]

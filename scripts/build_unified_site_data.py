@@ -233,7 +233,8 @@ def _ranked_entries(
 
     for _, going_key in GOINGS:
         total = sum(entry["going_probabilities"][going_key] for entry in entries)
-        if abs(total - 1.0) > 1e-6:
+        tolerance = max(1e-6, len(entries) * 0.5e-6 + 1e-12) if model_id == RANKER_MODEL_ID else 1e-6
+        if abs(total - 1.0) > tolerance:
             raise ValueError(f"{going_key} probabilities do not sum to 1 for {key}/{track_code}")
     entries.sort(key=lambda entry: (-entry["going_probabilities"]["good"], entry["umaban"]))
     for rank, entry in enumerate(entries, start=1):
