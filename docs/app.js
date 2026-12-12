@@ -4,6 +4,8 @@ var appState = {
   latest: null,          // data/latest.json の中身
   currentDate: null,     // 選択中の日付 "YYYY-MM-DD"
   currentTrack: null,    // 選択中の競馬場コード
+  currentGoing: "good",
+  isArchive: false,
   archiveIndex: null,    // data/archive/index.json の中身
   archiveDateData: null, // 選択中の archive 日付データ
   currentArchiveDate: null,
@@ -43,6 +45,109 @@ function renderAttentionBadge(entry, compact) {
   var className = compact ? "attention-badge-sm" : "attention-badge";
   return '<span class="' + className + '" title="探索的な注意表示です。自動見送りや順位・勝率補正は行いません。">' +
     escapeHtml(label) + "</span>";
+}
+
+var GOING_OPTIONS = [
+  { key: "good", label: "良" },
+  { key: "yielding", label: "稍重" },
+  { key: "soft", label: "重" },
+  { key: "heavy", label: "不良" },
+];
+
+function modelDisplayName(modelId, isFallback, configuredLabel) {
+  var label = configuredLabel || (modelId === "ranker_b0_115" ? "Ranker B0" :
+    modelId === "raceverse_formation_bias" ? "RACEVERSE Formation" : modelId || "");
+  return label && isFallback ? label + "（代替）" : label;
+}
+
+function horsesForGoing(horses, going) {
+  return (horses || []).map(function (horse) {
+    var entry = Object.assign({}, horse);
+    if (entry.going_probabilities && entry.going_probabilities[going] != null) {
+      entry.score = Number(entry.going_probabilities[going]);
+      entry.expected_value = entry.odds ? entry.score * Number(entry.odds) : null;
+      if (entry.going_bet_decisions) {
+        entry.bet_decision = entry.going_bet_decisions[going] || null;
+        entry.bet_reason = entry.going_bet_reasons ? entry.going_bet_reasons[going] || "" : "";
+      } else {
+        delete entry.bet_decision;
+        delete entry.bet_reason;
+      }
+    }
+    return entry;
+  }).sort(function (a, b) {
+    return (Number(b.score) || 0) - (Number(a.score) || 0) ||
+      Number(a.umaban) - Number(b.umaban);
+  }).map(function (horse, index) {
+    horse.rank = index + 1;
+    return horse;
+  });
+}
+
+function hasGoingScenarios(dateData) {
+  if (!dateData || !dateData.tracks) return false;
+  return Object.keys(dateData.tracks).some(function (trackCode) {
+    var races = dateData.tracks[trackCode].races || {};
+    return Object.keys(races).some(function (raceNum) {
+      return races[raceNum].some(function (horse) {
+        return horse.going_probabilities;
+      });
+    });
+  });
+}
+
+function renderGoingTabs(dateData) {
+  var container = document.getElementById("goingTabs");
+  if (!container) return;
+  if (!hasGoingScenarios(dateData)) {
+    container.hidden = true;
+    container.innerHTML = "";
+    return;
+  }
+  container.hidden = false;
+  container.innerHTML = "";
+  GOING_OPTIONS.forEach(function (going) {
+    var btn = document.createElement("button");
+    btn.className = "tab-btn" + (going.key === appState.currentGoing ? " active" : "");
+    btn.textContent = going.label;
+    btn.addEventListener("click", function () {
+      appState.currentGoing = going.key;
+      if (appState.isArchive) {
+        renderGoingTabs(appState.archiveDateData);
+        if (appState.currentTrack) selectArchiveTrack(appState.currentTrack);
+      } else {
+        var currentDateData = appState.latest.dates[appState.currentDate];
+        renderGoingTabs(currentDateData);
+        renderRecommendCard(
+          document.getElementById("recommendCard"),
+          recommendationForGoing(currentDateData, going.key)
+        );
+        if (appState.currentTrack) selectTrack(appState.currentTrack);
+      }
+    });
+    container.appendChild(btn);
+  });
+}
+
+function recommendationForGoing(dateData, going) {
+  if (!hasGoingScenarios(dateData)) return dateData.recommendation;
+  var candidates = [];
+  Object.keys(dateData.tracks).forEach(function (trackCode) {
+    var track = dateData.tracks[trackCode];
+    Object.keys(track.races).forEach(function (raceNum) {
+      horsesForGoing(track.races[raceNum], going).forEach(function (horse) {
+        candidates.push(Object.assign({
+          jyo_cd: trackCode,
+          jyo_name: track.name,
+          race_num: raceNum,
+        }, horse));
+      });
+    });
+  });
+  candidates.sort(function (a, b) {
+    return b.score - a.score || Number(a.umaban) - Number(b.umaban);
+  });
+  return candidates[0] || dateData.recommendation;
 }
 
 function minimumBuyOdds(score) {
@@ -113,7 +218,9 @@ function renderRecommendCard(containerEl, rec) {
 
   containerEl.innerHTML =
     '<p class="rc-title">今日のAI推奨馬</p>' +
-    '<p class="rc-place">' + escapeHtml(rec.jyo_name) + " " + escapeHtml(rec.race_num) + "R</p>" +
+    '<p class="rc-place">' + escapeHtml(rec.jyo_name) + " " + escapeHtml(rec.race_num) + "R" +
+      (modelDisplayName(rec.model_id, rec.routing_fallback, rec.model_label) ? ' <span class="race-model">' + escapeHtml(modelDisplayName(rec.model_id, rec.routing_fallback, rec.model_label)) + "</span>" : "") +
+    "</p>" +
     '<div class="rc-horse">' +
       '<span class="rc-mark">' + markForRank(1) + "</span>" +
       '<span class="rc-umaban">' + escapeHtml(rec.umaban) + "</span>" +
@@ -146,7 +253,7 @@ function renderTrackTabs(tracksObj, containerEl, selectedCd, onSelect) {
 
 /* ==================== レース一覧 ==================== */
 
-function renderRaceList(track, containerEl) {
+function renderRaceList(track, containerEl, going) {
   if (!track) {
     containerEl.innerHTML = '<div class="empty">レースデータがありません</div>';
     return;
@@ -157,12 +264,18 @@ function renderRaceList(track, containerEl) {
 
   var html = "";
   raceNums.forEach(function (raceNum) {
-    var horses = track.races[raceNum];
+    var horses = horsesForGoing(track.races[raceNum], going || appState.currentGoing);
     var top3 = horses.slice(0, 3);
     var raceId = track.name + "-" + raceNum;
+    var modelName = modelDisplayName(
+      horses.length ? horses[0].model_id : "",
+      horses.length ? horses[0].routing_fallback : false,
+      horses.length ? horses[0].model_label : ""
+    );
 
     html += '<article class="race-card">';
-    html += '<div class="race-card-header"><span>' + escapeHtml(track.name) + " " + escapeHtml(raceNum) + "R</span></div>";
+    html += '<div class="race-card-header"><span>' + escapeHtml(track.name) + " " + escapeHtml(raceNum) + "R</span>" +
+      (modelName ? '<span class="race-model">' + escapeHtml(modelName) + "</span>" : "") + "</div>";
     html += '<div class="top3-list">';
     top3.forEach(function (h) {
       var betBadge = "";
@@ -228,10 +341,11 @@ function selectTrack(cd) {
   appState.currentTrack = cd;
   var dateData = appState.latest.dates[appState.currentDate];
   renderTrackTabs(dateData.tracks, document.getElementById("trackTabs"), cd, selectTrack);
-  renderRaceList(dateData.tracks[cd], document.getElementById("raceList"));
+  renderRaceList(dateData.tracks[cd], document.getElementById("raceList"), appState.currentGoing);
 }
 
 function selectDate(dateStr) {
+  appState.isArchive = false;
   appState.currentDate = dateStr;
   var dateData = appState.latest.dates[dateStr];
 
@@ -241,7 +355,11 @@ function selectDate(dateStr) {
     btn.classList.toggle("active", btn.getAttribute("data-date") === dateStr);
   });
 
-  renderRecommendCard(document.getElementById("recommendCard"), dateData.recommendation);
+  renderGoingTabs(dateData);
+  renderRecommendCard(
+    document.getElementById("recommendCard"),
+    recommendationForGoing(dateData, appState.currentGoing)
+  );
 
   var trackCodes = Object.keys(dateData.tracks).sort();
   var defaultTrack = trackCodes[0];
@@ -290,11 +408,14 @@ function loadLatestAndRender() {
 
 function selectArchiveTrack(cd) {
   var dateData = appState.archiveDateData;
+  appState.currentTrack = cd;
   renderTrackTabs(dateData.tracks, document.getElementById("trackTabs"), cd, selectArchiveTrack);
-  renderRaceList(dateData.tracks[cd], document.getElementById("raceList"));
+  renderRaceList(dateData.tracks[cd], document.getElementById("raceList"), appState.currentGoing);
 }
 
 function selectArchiveDate(dateStr) {
+  appState.isArchive = true;
+  appState.currentGoing = "good";
   appState.currentArchiveDate = dateStr;
 
   var buttons = document.querySelectorAll("#archiveDateList .archive-date-btn");
@@ -305,9 +426,12 @@ function selectArchiveDate(dateStr) {
   fetchJSON("data/archive/" + dateStr + ".json")
     .then(function (data) {
       appState.archiveDateData = data;
+      appState.currentTrack = null;
+      renderGoingTabs(data);
       var trackCodes = Object.keys(data.tracks).sort();
       if (trackCodes.length === 0) {
         document.getElementById("trackTabs").innerHTML = "";
+        document.getElementById("goingTabs").hidden = true;
         document.getElementById("raceList").innerHTML = '<div class="empty">レースデータがありません</div>';
         return;
       }

@@ -1,15 +1,13 @@
 #!/usr/bin/env bash
 #
-# 最新データで RACEVERSE を再学習・予測し、予想サイト(GitHub Pages)へ公開する。
+# 最新データで Ranker / RACEVERSE を4馬場で予測し、会場別に統合して公開する。
 # 金曜・土曜に実行し、翌日と翌々日のレースを予測する。
 #
 # 使い方:
-#   bash scripts/weekly_raceverse_publish.sh [--dry-run] [--date YYYY-MM-DD] [--days N] [--level LEVEL] [--no-going]
+#   bash scripts/weekly_raceverse_publish.sh [--dry-run] [--date YYYY-MM-DD] [--days N]
 #     --dry-run  予測とサイトデータ生成まで行い、commit / push はしない
 #     --date     予測開始日(既定: 明日)
 #     --days     予測日数(既定: 2)
-#     --level    RACEVERSE走破性能モデル(base / formation / pace、既定: pace)
-#     --no-going 良/稍重/重/不良の馬場別予測を省略(高速)
 
 set -Eeuo pipefail
 
@@ -24,24 +22,17 @@ LOG_FILE="logs/weekly_raceverse_$(date +%Y-%m-%d_%H%M%S).log"
 exec > >(tee -a "$LOG_FILE") 2>&1
 
 DRY_RUN=0
-GOING=1
 DAYS=2
-LEVEL=pace
 START_DATE="$(date -v+1d +%Y-%m-%d)"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --dry-run) DRY_RUN=1; shift ;;
-    --no-going) GOING=0; shift ;;
     --date) START_DATE="${2:?--date に YYYY-MM-DD が必要です}"; shift 2 ;;
     --days) DAYS="${2:?--days に数値が必要です}"; shift 2 ;;
-    --level) LEVEL="${2:?--level に base / formation / pace のいずれかが必要です}"; shift 2 ;;
     *) echo "Unknown argument: $1" >&2; exit 2 ;;
   esac
 done
-case "$LEVEL" in
-  base|formation|pace) ;;
-  *) echo "Invalid --level: $LEVEL (choose base, formation, or pace)" >&2; exit 2 ;;
-esac
+[[ "$DAYS" =~ ^[1-9][0-9]*$ ]] || { echo "Invalid --days: $DAYS" >&2; exit 2; }
 
 step() { echo; echo "===================================="; echo "$1"; echo "===================================="; }
 fail() { echo "FAILED: $1" >&2; exit 1; }
@@ -55,12 +46,16 @@ if [[ "$DB_AGE_HOURS" -gt 36 ]]; then
   echo "WARNING: race.db が古いです。先にWindows側 update_race.bat でJRA-VANデータを更新してください。"
 fi
 
-PREDICTION_PREFIX="predictions_${START_DATE//-/}"
-PREDICTIONS_FILE="output/${PREDICTION_PREFIX}_corrected.csv"
-step "[1/6] Ranker 本番予測(モデルB: 2勝クラス以上、B0/補正の両方を保存)"
-"$PYTHON" scripts/predict_with_dobon.py --start-date "$START_DATE" --days "$DAYS" \
-  --output-prefix "$PREDICTION_PREFIX" || fail "predict_with_dobon"
-[[ -s "$PREDICTIONS_FILE" ]] || fail "補正後の予想ファイルがありません: $PREDICTIONS_FILE"
+step "[1/6] Ranker B0 4馬場予測(2勝クラス以上)"
+RANKER_RUN_STARTED="$(date +%s)"
+"$PYTHON" -m src.ranker_production_predict --start-date "$START_DATE" --days "$DAYS" \
+  --going-scenario all || fail "ranker production predict"
+for going in 1 2 3 4; do
+  [[ -s "output/predictions_going-${going}.csv" ]] \
+    || fail "Ranker going-${going} の予測ファイルがありません(出馬表または入力データを確認): output/predictions_going-${going}.csv"
+  [[ "$(stat -f %m "output/predictions_going-${going}.csv")" -ge "$RANKER_RUN_STARTED" ]] \
+    || fail "Ranker going-${going} が今回の実行で更新されていません: output/predictions_going-${going}.csv"
+done
 
 step "[2/6] RACEVERSE 週次能力指標を最新週まで更新"
 FEATURE_CACHE="data/cache/phase5_f_features.parquet"
@@ -74,27 +69,23 @@ fi
 step "[3/6] RACEVERSE 学習準備(キャッシュ更新)"
 "$PYTHON" -m raceverse.cli --config configs/raceverse_weekly.yaml prepare || fail "raceverse prepare"
 
-step "[4/6] RACEVERSE 予測"
-OUT_DIR="reports/raceverse/predict_${START_DATE//-/}"
-PREDICT_ARGS=(--date "$START_DATE" --days "$DAYS" --level "$LEVEL")
-if [[ "$GOING" -eq 1 ]]; then
-  OUT_DIR="${OUT_DIR}_going_scenarios"
-  PREDICT_ARGS+=(--going-scenarios)
-fi
+step "[4/6] RACEVERSE Formation 4馬場予測"
+OUT_DIR="reports/raceverse/predict_${START_DATE//-/}_formation_bias_going_scenarios"
 [[ ! -e "$OUT_DIR" ]] || fail "予測成果物が既にあります。上書きしないため中止します: $OUT_DIR"
-"$PYTHON" -m raceverse.cli --config configs/raceverse_weekly.yaml predict "${PREDICT_ARGS[@]}" --out "$OUT_DIR" \
+"$PYTHON" -m raceverse.cli --config configs/raceverse_weekly.yaml predict \
+  --date "$START_DATE" --days "$DAYS" --level formation_bias --going-scenarios \
+  --production-predictions-template 'output/predictions_going-{going}.csv' --out "$OUT_DIR" \
   || fail "raceverse predict"
 ls "$OUT_DIR"/*.json >/dev/null 2>&1 || fail "RACEVERSE予測が生成されていません(出馬表が未登録の可能性): $OUT_DIR"
 
-step "[5/6] サイトデータ生成"
-"$PYTHON" scripts/build_raceverse_site_data.py --reports-dir "$OUT_DIR" || fail "build_raceverse_site_data"
-"$PYTHON" scripts/enrich_raceverse_site_data.py --input docs/data/raceverse/latest.json \
-  || fail "enrich_raceverse_site_data"
-"$PYTHON" scripts/build_raceverse_yearly_condition_data.py || fail "build_raceverse_yearly_condition_data"
-"$PYTHON" scripts/build_raceverse_conditions_site_data.py || fail "build_raceverse_conditions_site_data"
-"$PYTHON" scripts/build_raceverse_ai_stats_site_data.py || fail "build_raceverse_ai_stats_site_data"
-"$PYTHON" scripts/build_site_data.py --predictions-csv "$PREDICTIONS_FILE" || fail "build_site_data"
-for f in docs/data/raceverse/latest.json docs/data/raceverse/conditions.json docs/data/raceverse/ai-stats.json docs/data/latest.json; do
+step "[5/6] 会場別モデルを統合したサイトデータ生成"
+RACEVERSE_SITE_JSON="reports/raceverse/site_data_${START_DATE//-/}_formation_bias.json"
+"$PYTHON" scripts/build_raceverse_site_data.py --reports-dir "$OUT_DIR" --output "$RACEVERSE_SITE_JSON" \
+  || fail "build_raceverse_site_data"
+"$PYTHON" scripts/build_unified_site_data.py --raceverse-site-json "$RACEVERSE_SITE_JSON" \
+  --overwrite-target-archives \
+  || fail "build_unified_site_data"
+for f in docs/data/latest.json; do
   [[ -s "$f" ]] || fail "生成物がありません: $f"
 done
 
@@ -103,11 +94,15 @@ if [[ "$DRY_RUN" -eq 1 ]]; then
   echo "--dry-run のため commit / push はスキップしました。"
   exit 0
 fi
-git add docs/data
+git add docs/data/latest.json docs/data/archive/index.json
+for ((offset = 0; offset < DAYS; offset++)); do
+  archive_date="$(date -j -v+"${offset}"d -f "%Y-%m-%d" "$START_DATE" "+%Y-%m-%d")"
+  [[ ! -f "docs/data/archive/${archive_date}.json" ]] || git add "docs/data/archive/${archive_date}.json"
+done
 if git diff --cached --quiet; then
   echo "公開データに変更がありません。"
 else
-  git commit -m "Publish RACEVERSE predictions for ${START_DATE}" \
+  git commit -m "Publish unified predictions for ${START_DATE}" \
     -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 fi
 git push || fail "git push(ネットワーク/認証を確認して 'git push' を再実行してください)"

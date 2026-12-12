@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from raceverse.cli import build_parser
+from raceverse.cli import _overlay_production_abilities, build_parser
 from raceverse.pace_features import FEATURE_INDEX, race_constant_features
 from raceverse.performance import PERF_FEATURES, perf_features
 from raceverse.adapters.race_data import surface_from_track_code
@@ -39,8 +39,52 @@ class GoingFeatureTest(unittest.TestCase):
     def test_prediction_cli_exposes_pre_event_scenario_mode(self):
         args = build_parser().parse_args([
             "predict", "--date", "2026-10-25", "--going-scenarios",
+            "--production-predictions-template", "output/predictions_going-{going}.csv",
         ])
         self.assertTrue(args.going_scenarios)
+        self.assertEqual(
+            args.production_predictions_template,
+            "output/predictions_going-{going}.csv",
+        )
+
+    def test_scenario_specific_ranker_ability_is_overlaid_before_simulation(self):
+        races = pd.DataFrame([{
+            "date": pd.Timestamp("2026-10-25"),
+            "track": "06",
+            "race_num": 1,
+            "race_id": "race-1",
+        }])
+        runs = pd.DataFrame({"umaban": [1, 2], "ability": [0.0, 0.0]})
+        dataset = type("Dataset", (), {
+            "races": races,
+            "runs": runs,
+            "run_slices": {"race-1": slice(0, 2)},
+        })()
+        predictions = {
+            ("2026-10-25", "06", 1, 1): {"ranker_p": 0.7},
+            ("2026-10-25", "06", 1, 2): {"ranker_p": 0.3},
+        }
+
+        _overlay_production_abilities(dataset, 0, predictions, 2)
+
+        np.testing.assert_allclose(dataset.runs["ability"], np.log([0.7, 0.3]))
+
+    def test_scenario_ability_overlay_rejects_missing_runner_prediction(self):
+        races = pd.DataFrame([{
+            "date": pd.Timestamp("2026-10-25"),
+            "track": "06",
+            "race_num": 1,
+            "race_id": "race-1",
+        }])
+        runs = pd.DataFrame({"umaban": [1], "ability": [0.0]})
+        dataset = type("Dataset", (), {
+            "races": races,
+            "runs": runs,
+            "run_slices": {"race-1": slice(0, 1)},
+        })()
+
+        with self.assertRaisesRegex(ValueError, "going-4 prediction is missing"):
+            _overlay_production_abilities(dataset, 0, {}, 4)
 
     def test_going_updates_pace_and_learned_performance_inputs(self):
         ctx = make_ctx(n=10, seed=14)

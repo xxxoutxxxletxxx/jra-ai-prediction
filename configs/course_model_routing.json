@@ -1,0 +1,25 @@
+{
+  "comparison_period": {
+    "start_inclusive": "2023-12-12",
+    "end_inclusive": "2026-12-11",
+    "shared_races": 2825
+  },
+  "selection_method": "Select the model with the higher win ROI at each venue using the same settled races and runner sets.",
+  "validation_note": "Exploratory selection on the evaluation period; not an independent holdout. If the selected model has no forecast for a race, the other model is used and marked as a fallback.",
+  "model_labels": {
+    "ranker_b0_115": "Ranker B0",
+    "raceverse_formation_bias": "RACEVERSE Formation"
+  },
+  "models_by_track": {
+    "01": "raceverse_formation_bias",
+    "02": "ranker_b0_115",
+    "03": "ranker_b0_115",
+    "04": "raceverse_formation_bias",
+    "05": "ranker_b0_115",
+    "06": "ranker_b0_115",
+    "07": "ranker_b0_115",
+    "08": "ranker_b0_115",
+    "09": "raceverse_formation_bias",
+    "10": "ranker_b0_115"
+  }
+}

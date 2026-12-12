@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import math
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, Optional
@@ -66,6 +67,28 @@ def _production_maps(path: Optional[Path] = None) -> Dict[tuple, dict]:
     return out
 
 
+def _overlay_production_abilities(ds, pos: int, production: Dict[tuple, dict], going: int) -> None:
+    race = ds.races.iloc[pos]
+    race_date = race["date"].strftime("%Y-%m-%d")
+    track = str(race["track"]).zfill(2)
+    race_num = int(race["race_num"])
+    run_slice = ds.run_slices[race["race_id"]]
+    for row_position in range(run_slice.start, run_slice.stop):
+        row_label = ds.runs.index[row_position]
+        umaban = int(ds.runs.iloc[row_position]["umaban"])
+        key = (race_date, track, race_num, umaban)
+        if key not in production:
+            raise ValueError(
+                f"Ranker going-{going} prediction is missing for {race['race_id']}/{umaban}"
+            )
+        probability = float(production[key]["ranker_p"])
+        if not math.isfinite(probability) or not 0 < probability <= 1:
+            raise ValueError(
+                f"Invalid Ranker probability for going-{going} {race['race_id']}/{umaban}: {probability}"
+            )
+        ds.runs.at[row_label, "ability"] = math.log(probability)
+
+
 def cmd_prepare(args) -> None:
     cfg = load_config(args.config)
     prepare(cfg, use_cache=not args.rebuild)
@@ -89,16 +112,24 @@ GOING_LABELS = {1: "good", 2: "yielding", 3: "soft", 4: "heavy"}
 
 def _run_races(P: Prepared, positions, as_of: pd.Timestamp, args, out_dir: Path,
                going_scenarios: bool = False,
-               production_predictions_path: Optional[Path] = None) -> None:
+               production_predictions_path: Optional[Path] = None,
+               production_predictions_by_going: Optional[Dict[int, Path]] = None) -> None:
     ds, cfg = P.ds, P.cfg
     bundle = P.bundle(as_of)
     gamma = latest_gamma(args.level)
-    prod = _production_maps(production_predictions_path)
+    prod_by_going = {
+        going: _production_maps(path)
+        for going, path in (production_predictions_by_going or {}).items()
+    }
+    default_prod = _production_maps(production_predictions_path)
     baseline_models = {}
     ds.prepare_course_bias(positions)
     for pos in positions:
         scenarios = GOING_SCENARIOS if going_scenarios else (None,)
         for going in scenarios:
+            prod = prod_by_going.get(going, default_prod)
+            if going is not None and going in prod_by_going:
+                _overlay_production_abilities(ds, int(pos), prod, going)
             ctx = ds.make_context(int(pos), going_override=going, require_ability=not going_scenarios)
             if ctx is None:
                 LOGGER.warning("skip %s: fewer than 4 runners with ability scores", ds.races.at[pos, "race_id"])
@@ -144,11 +175,26 @@ def _run_races(P: Prepared, positions, as_of: pd.Timestamp, args, out_dir: Path,
 def cmd_predict(args) -> None:
     cfg = load_config(args.config)
     date = pd.Timestamp(args.date)
+    if args.production_predictions_template and args.production_predictions:
+        raise ValueError("Use either --production-predictions or --production-predictions-template, not both")
+    production_predictions_by_going = None
+    production_predictions_path = args.production_predictions
+    if args.production_predictions_template:
+        if not args.going_scenarios:
+            raise ValueError("--production-predictions-template requires --going-scenarios")
+        production_predictions_by_going = {
+            going: Path(args.production_predictions_template.format(going=going))
+            for going in GOING_SCENARIOS
+        }
+        missing = [str(path) for path in production_predictions_by_going.values() if not path.is_file()]
+        if missing:
+            raise FileNotFoundError("Missing Ranker going-scenario CSVs: " + ", ".join(missing))
+        production_predictions_path = production_predictions_by_going[1]
     P = prepare(
         cfg,
         upcoming_from=date,
         use_cache=not args.rebuild,
-        production_predictions_path=args.production_predictions,
+        production_predictions_path=production_predictions_path,
     )
     races = P.ds.races
     window = races[races["is_upcoming"] & (races["date"] >= date) & (races["date"] < date + pd.Timedelta(days=args.days))]
@@ -166,7 +212,8 @@ def cmd_predict(args) -> None:
         args,
         out_dir,
         args.going_scenarios,
-        args.production_predictions,
+        production_predictions_path,
+        production_predictions_by_going,
     )
 
 
@@ -211,6 +258,11 @@ def build_parser() -> argparse.ArgumentParser:
                 type=Path,
                 default=None,
                 help="未開催レースの能力指標に使うRanker予測CSV (既定: output/predictions.csv)",
+            )
+            p.add_argument(
+                "--production-predictions-template",
+                default=None,
+                help="馬場別Ranker予測CSVのパス書式。{going} を 1〜4 に置換し、各馬場の能力指標を合わせる",
             )
         p.add_argument("--race-id", default=None, required=(name == "simulate"))
     return parser
