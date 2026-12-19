@@ -7,12 +7,12 @@ from raceverse.backtest import simulate_period
 
 
 class ProductionLevelPolicyTest(unittest.TestCase):
-    def test_prediction_commands_default_to_formation(self):
+    def test_prediction_commands_default_to_course_bias_formation(self):
         parser = build_parser()
         predict = parser.parse_args(["predict", "--date", "2026-10-10"])
         simulate = parser.parse_args(["simulate", "--race-id", "test-race"])
-        self.assertEqual(predict.level, "formation")
-        self.assertEqual(simulate.level, "formation")
+        self.assertEqual(predict.level, "formation_bias")
+        self.assertEqual(simulate.level, "formation_bias")
 
     def test_prediction_commands_allow_pace(self):
         parser = build_parser()

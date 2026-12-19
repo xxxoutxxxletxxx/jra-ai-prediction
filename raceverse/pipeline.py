@@ -32,7 +32,7 @@ class Prepared:
         return fit_bundle(self.store, self.ds, self.cfg, self.oof, as_of)
 
 
-STORE_VERSION = 4  # Storeは特徴量に依存しない中間データ; OOFとPerfTableは都度生成
+STORE_VERSION = 7  # number-rankの独立有効/無効設定を追加
 
 
 def _store_path(cfg: RaceverseConfig, ds: Dataset):
@@ -43,6 +43,7 @@ def _store_path(cfg: RaceverseConfig, ds: Dataset):
            f"{cfg.random_seed}_{impact_hash}")
     if cfg.formation.gate_shift_weight:
         tag += f"_gs{cfg.formation.gate_shift_weight:g}"
+    tag += f"_nr{int(cfg.course_bias.number_rank_enabled)}"
     if cfg.refit_unit != "month" or cfg.ability_source != "monthly":
         tag += f"_{cfg.refit_unit}_{cfg.ability_source}"
     return CACHE_DIR / f"store_{tag}.pkl"

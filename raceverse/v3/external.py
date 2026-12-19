@@ -32,6 +32,17 @@ INTL_TIME_MIN_VENUE_REF = 40
 INTL_HALF_LIFE_DAYS = 730.0
 INTL_GRADE_WEIGHT = {"A": 1.0, "B": 0.7, "C": 0.45, "L": 0.25}
 HK_DUBAI_VENUES = {"G0", "C7"}
+LOCAL_GRADE_HALF_LIFE_DAYS = 365.0
+LOCAL_GRADE_SHADOW_COLUMNS = [
+    "v3_local_grade_form",
+    "v3_local_grade_clock_z",
+    "v3_local_grade_runs",
+]
+NON_JRA_DIRT_GRADE_SHADOW_COLUMNS = [
+    "v3_non_jra_dirt_grade_form",
+    "v3_non_jra_dirt_grade_best",
+    "v3_non_jra_dirt_grade_runs",
+]
 
 
 def _international_place_weight(finish: int, margin_s: float) -> float:
@@ -82,8 +93,9 @@ def load_external_runs(db_path: Path = DEFAULT_DB, min_year: int = 2015) -> pd.D
     winner_mask = out["finish"] == 1
     out.loc[winner_mask, "margin_s"] = out.loc[winner_mask, "race_id"].map(runner_up_margin)
     out["overseas"] = out["kubun"] == "B"
+    out["field_size"] = pd.to_numeric(out["SyussoTosu"], errors="coerce")
     keep = ["race_id", "horse_id", "date", "kubun", "overseas", "jyo", "surface", "distance_m", "going",
-            "time_s", "finish", "margin_s", "grade_code", "race_name"]
+            "time_s", "finish", "margin_s", "grade_code", "race_name", "field_size"]
     return out[out["date"].notna()][keep].reset_index(drop=True)
 
 
@@ -138,6 +150,178 @@ def add_time_z(ext: pd.DataFrame) -> pd.DataFrame:
     return ext
 
 
+def local_grade_shadow_features(
+    runs: pd.DataFrame,
+    ext: pd.DataFrame,
+    half_life_days: float = LOCAL_GRADE_HALF_LIFE_DAYS,
+) -> pd.DataFrame:
+    """Build leakage-safe class and clock features from prior NAR graded races only."""
+    if half_life_days <= 0:
+        raise ValueError("half_life_days must be positive")
+    required_runs = {"race_id", "horse_id", "date"}
+    required_ext = {
+        "horse_id", "date", "overseas", "grade_code", "finish", "field_size", "time_z",
+    }
+    missing_runs, missing_ext = required_runs - set(runs), required_ext - set(ext)
+    if missing_runs or missing_ext:
+        raise ValueError(
+            f"Missing local-grade feature inputs: runs={sorted(missing_runs)}, ext={sorted(missing_ext)}"
+        )
+
+    local = ext[
+        ~ext["overseas"].fillna(False).astype(bool)
+        & ext["grade_code"].fillna("").astype(str).str.strip().str.upper().isin({"A", "B", "C"})
+    ].copy()
+    local["grade_level"] = local["grade_code"].astype(str).str.strip().str.upper().map(
+        {"A": 3.0, "B": 2.0, "C": 1.0}
+    )
+    local["finish"] = pd.to_numeric(local["finish"], errors="coerce")
+    local["field_size"] = pd.to_numeric(local["field_size"], errors="coerce")
+    local["time_z"] = pd.to_numeric(local["time_z"], errors="coerce")
+    local["date"] = pd.to_datetime(local["date"], errors="coerce")
+    local = local[local["date"].notna()]
+    local_by_horse = {
+        horse: group.sort_values("date", kind="stable")
+        for horse, group in local.groupby("horse_id", sort=False)
+    }
+
+    runs = runs.reset_index(drop=True)
+    dates = pd.to_datetime(runs["date"], errors="coerce")
+    run_days = dates.to_numpy(dtype="datetime64[D]").astype("int64")
+    values = np.zeros((len(runs), len(LOCAL_GRADE_SHADOW_COLUMNS)), dtype=float)
+    for horse, indexes in runs.groupby("horse_id", sort=False).indices.items():
+        history = local_by_horse.get(horse)
+        if history is None:
+            continue
+        history_days = history["date"].to_numpy(dtype="datetime64[D]").astype("int64")
+        grade_level = history["grade_level"].to_numpy(dtype=float)
+        finish = history["finish"].to_numpy(dtype=float)
+        field_size = history["field_size"].to_numpy(dtype=float)
+        time_z = history["time_z"].to_numpy(dtype=float)
+
+        for index in indexes:
+            prior = history_days < run_days[index]
+            if not prior.any():
+                continue
+            prior_indexes = np.flatnonzero(prior)
+            ages = run_days[index] - history_days[prior_indexes]
+            recency = 0.5 ** (ages / half_life_days)
+            valid_finish = (
+                np.isfinite(finish[prior_indexes])
+                & (finish[prior_indexes] > 0)
+                & np.isfinite(field_size[prior_indexes])
+                & (field_size[prior_indexes] >= finish[prior_indexes])
+            )
+            if valid_finish.any():
+                result_indexes = prior_indexes[valid_finish]
+                result_recency = recency[valid_finish]
+                place_fraction = (
+                    field_size[result_indexes] - finish[result_indexes] + 1.0
+                ) / field_size[result_indexes]
+                class_result = grade_level[result_indexes] * place_fraction
+                values[index, 0] = float(
+                    np.average(class_result, weights=result_recency)
+                )
+                values[index, 2] = float(np.log1p(len(result_indexes)))
+
+            valid_clock = np.isfinite(time_z[prior_indexes])
+            if valid_clock.any():
+                clock_indexes = prior_indexes[valid_clock]
+                clock_weights = grade_level[clock_indexes] * recency[valid_clock]
+                if clock_weights.sum() > 0:
+                    values[index, 1] = float(
+                        np.average(time_z[clock_indexes], weights=clock_weights)
+                    )
+
+    result = runs[["race_id", "horse_id"]].copy()
+    for column_index, column in enumerate(LOCAL_GRADE_SHADOW_COLUMNS):
+        result[column] = values[:, column_index]
+    return result
+
+
+def non_jra_dirt_grade_shadow_features(
+    runs: pd.DataFrame,
+    ext: pd.DataFrame,
+    half_life_days: float = LOCAL_GRADE_HALF_LIFE_DAYS,
+) -> pd.DataFrame:
+    """Build past-only form from graded non-JRA dirt races, including win margins."""
+    if half_life_days <= 0:
+        raise ValueError("half_life_days must be positive")
+    required_runs = {"race_id", "horse_id", "date"}
+    required_ext = {
+        "horse_id", "date", "surface", "grade_code", "finish", "margin_s",
+    }
+    missing_runs, missing_ext = required_runs - set(runs), required_ext - set(ext)
+    if missing_runs or missing_ext:
+        raise ValueError(
+            f"Missing non-JRA dirt-grade inputs: runs={sorted(missing_runs)}, ext={sorted(missing_ext)}"
+        )
+
+    graded_dirt = ext[
+        ext["surface"].astype(str).str.lower().eq("dirt")
+        & ext["grade_code"].fillna("").astype(str).str.strip().str.upper().isin({"A", "B", "C"})
+    ].copy()
+    graded_dirt["grade_weight"] = graded_dirt["grade_code"].astype(str).str.strip().str.upper().map(
+        INTL_GRADE_WEIGHT
+    )
+    graded_dirt["finish"] = pd.to_numeric(graded_dirt["finish"], errors="coerce")
+    graded_dirt["margin_s"] = pd.to_numeric(graded_dirt["margin_s"], errors="coerce")
+    graded_dirt["date"] = pd.to_datetime(graded_dirt["date"], errors="coerce")
+    graded_dirt = graded_dirt[graded_dirt["date"].notna()]
+    graded_by_horse = {
+        horse: group.sort_values("date", kind="stable")
+        for horse, group in graded_dirt.groupby("horse_id", sort=False)
+    }
+
+    runs = runs.reset_index(drop=True)
+    dates = pd.to_datetime(runs["date"], errors="coerce")
+    run_days = dates.to_numpy(dtype="datetime64[D]").astype("int64")
+    values = np.zeros((len(runs), len(NON_JRA_DIRT_GRADE_SHADOW_COLUMNS)), dtype=float)
+    if {"surface", "class_label"}.issubset(runs.columns):
+        target = (
+            runs["surface"].astype(str).str.lower().eq("dirt")
+            & runs["class_label"].astype(str).str.lower().isin({"g1", "g2", "g3"})
+        )
+    else:
+        target = pd.Series(True, index=runs.index)
+    for horse, indexes in runs.groupby("horse_id", sort=False).indices.items():
+        indexes = indexes[target.iloc[indexes].to_numpy()]
+        if not len(indexes):
+            continue
+        history = graded_by_horse.get(horse)
+        if history is None:
+            continue
+        history_days = history["date"].to_numpy(dtype="datetime64[D]").astype("int64")
+        grade_weight = history["grade_weight"].to_numpy(dtype=float)
+        finish = history["finish"].to_numpy(dtype=float)
+        margin_s = history["margin_s"].to_numpy(dtype=float)
+
+        for index in indexes:
+            prior = history_days < run_days[index]
+            if not prior.any():
+                continue
+            prior_indexes = np.flatnonzero(prior)
+            valid = np.isfinite(finish[prior_indexes]) & (finish[prior_indexes] > 0)
+            if not valid.any():
+                continue
+            result_indexes = prior_indexes[valid]
+            ages = run_days[index] - history_days[result_indexes]
+            recency = 0.5 ** (ages / half_life_days)
+            achievements = np.array([
+                grade_weight[result_index]
+                * _international_place_weight(int(finish[result_index]), margin_s[result_index])
+                for result_index in result_indexes
+            ])
+            values[index, 0] = float(np.average(achievements, weights=recency))
+            values[index, 1] = float(np.max(achievements * recency))
+            values[index, 2] = float(np.log1p(len(result_indexes)))
+
+    result = runs[["race_id", "horse_id"]].copy()
+    for column_index, column in enumerate(NON_JRA_DIRT_GRADE_SHADOW_COLUMNS):
+        result[column] = values[:, column_index]
+    return result
+
+
 def monthly_calibration(ext: pd.DataFrame, runs: pd.DataFrame) -> pd.DataFrame:
     """月ごとの換算係数(a, b, n)。ペア=(地方走 e, 同じ馬のその後150日以内で最初のJRA走 j)。回帰: fig_j = a + b z_e。
     月 m の係数は、JRA走 j の日付が m より前の月のペアだけで推定する(未来を使わない)。標本不足の月は NaN。"""
@@ -163,7 +347,9 @@ def monthly_calibration(ext: pd.DataFrame, runs: pd.DataFrame) -> pd.DataFrame:
 
 
 def profile_with_external(runs: pd.DataFrame, ext: pd.DataFrame, calibration: pd.DataFrame,
-                          omega: float = LOCAL_OMEGA, half_life: float = HALF_LIFE_DAYS, k: float = K_PROFILE) -> pd.DataFrame:
+                          omega: float = LOCAL_OMEGA, half_life: float = HALF_LIFE_DAYS, k: float = K_PROFILE,
+                          include_local_grade_shadow: bool = False,
+                          include_non_jra_dirt_grade_shadow: bool = False) -> pd.DataFrame:
     """JRA走ごとに、直前までのJRA走+地方走(換算値×ω)から基礎能力を再推定する。
     事前平均は既存プロファイルから復元する: est = n/(n+k) obs + k/(n+k) prior  →  prior = (est (n+k) - n obs)/k。
     戻り値: race_id, horse_id, v3_base_ability_ext, v3_ext_weight(寄与した地方走の重み合計), v3_ext_runs(寄与走数),
@@ -286,4 +472,18 @@ def profile_with_external(runs: pd.DataFrame, ext: pd.DataFrame, calibration: pd
     out["v3_intl_best_time_z"] = intl_best_time_z
     out["v3_intl_time_ref_n"] = intl_time_ref_n
     out["v3_intl_runs"] = intl_runs
+    if include_local_grade_shadow:
+        out = out.merge(
+            local_grade_shadow_features(runs, ext),
+            on=["race_id", "horse_id"],
+            how="left",
+            validate="one_to_one",
+        )
+    if include_non_jra_dirt_grade_shadow:
+        out = out.merge(
+            non_jra_dirt_grade_shadow_features(runs, ext),
+            on=["race_id", "horse_id"],
+            how="left",
+            validate="one_to_one",
+        )
     return out

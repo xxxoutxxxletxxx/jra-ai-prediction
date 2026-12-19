@@ -12,6 +12,9 @@ import pandas as pd
 
 from src import ranker_production_predict as production
 from src import ranker_walk_forward_backtest as walk_forward
+from scripts import ranker_model_b_five_year_backtest as model_b
+from scripts import ranker_model_b_nonfinisher_ab as nonfinisher_ab
+from scripts import ranker_model_b_nonfinisher_factorial as nonfinisher_factorial
 from src.backtest import (
     RANKER_EXCLUDED_LOW_USE_FEATURES,
     RANKER_MARGIN_CORRECTION_FEATURES,
@@ -22,8 +25,7 @@ from src.backtest import (
 
 
 class ForecastParityTest(unittest.TestCase):
-
-def test_grade_model_config_uses_exact_strict_asof_ablation_features(self) -> None:
+    def test_grade_model_config_uses_exact_strict_asof_ablation_features(self) -> None:
         config_path = Path(__file__).resolve().parents[1] / "configs" / "grade_model_overrides_20261206.json"
         models = production._load_grade_model_features(config_path)
 
@@ -36,7 +38,7 @@ def test_grade_model_config_uses_exact_strict_asof_ablation_features(self) -> No
             "g3": 110,
         })
 
-def test_prediction_features_exclude_results_from_prediction_window(self) -> None:
+    def test_prediction_features_exclude_results_from_prediction_window(self) -> None:
         rows = [
             {"id": "history", "race": "history", "date": date(2026, 12, 5), "done": True},
             {"id": "same-day-result", "race": "finished", "date": date(2026, 12, 6), "done": True},
@@ -54,27 +56,43 @@ def test_prediction_features_exclude_results_from_prediction_window(self) -> Non
 
         self.assertEqual([row["id"] for row in available], ["history", "future"])
 
-def test_grade_config_routes_official_class_groups_to_exact_feature_sets(self) -> None:
-        columns = ["default_feature", "b19_feature", "b10_feature"]
+    def test_grade_config_routes_official_class_groups_to_exact_feature_sets(self) -> None:
+        from raceverse.v3.external import NON_JRA_DIRT_GRADE_SHADOW_COLUMNS
+
+        columns = [
+            "default_feature",
+            "b19_feature",
+            "b10_feature",
+            *NON_JRA_DIRT_GRADE_SHADOW_COLUMNS,
+        ]
         training = pd.DataFrame({
             "date": pd.to_datetime(["2026-12-05", "2026-12-05"]),
             "race_id": ["train", "train"],
             "horse_id": ["t1", "t2"],
+            "surface": ["turf", "turf"],
+            "race_class_label": ["class2", "class2"],
+            **{feature: [0.1, 0.2] for feature in production.ATTENTION_FEATURES},
             **{column: [0.1, 0.2] for column in columns},
         })
         upcoming = pd.DataFrame({
-            "date": pd.to_datetime(["2026-12-06"] * 6),
-            "race_id": ["g1", "g1", "g3", "g3", "other", "other"],
-            "horse_id": ["a", "b", "c", "d", "e", "f"],
-            "race_class_label": ["g1", "g1", "g3", "g3", "class2", "class2"],
-            "odds": [2.0] * 6,
-            "Ninki": [1] * 6,
-            **{column: [0.1] * 6 for column in columns},
+            "date": pd.to_datetime(["2026-12-06"] * 8),
+            "race_id": ["g1", "g1", "dirt-g1", "dirt-g1", "g3", "g3", "other", "other"],
+            "horse_id": ["a", "b", "c", "d", "e", "f", "g", "h"],
+            "race_class_label": ["g1", "g1", "g1", "g1", "g3", "g3", "class2", "class2"],
+            "surface": ["turf", "turf", "dirt", "dirt", "turf", "turf", "turf", "turf"],
+            "odds": [2.0] * 8,
+            "Ninki": [1] * 8,
+            **{feature: [0.1] * 8 for feature in production.ATTENTION_FEATURES},
+            **{column: [0.1] * 8 for column in columns},
         })
         calls = []
 
         def fake_forecast(train, test, features, *args):
-            calls.append((test["race_class_label"].iloc[0], list(features), args[-1]))
+            calls.append((
+                tuple(test["race_id"].drop_duplicates()),
+                list(features),
+                args[-1],
+            ))
             result = test.copy()
             result["ranker_win_probability"] = 0.5
             result["prediction_rank"] = result.groupby("race_id").cumcount() + 1
@@ -97,6 +115,10 @@ def test_grade_config_routes_official_class_groups_to_exact_feature_sets(self) -
             production, "model_b_features", return_value=["default_feature"]
         ), patch.object(
             production,
+            "production_ranker_features",
+            return_value=["default_feature", *NON_JRA_DIRT_GRADE_SHADOW_COLUMNS],
+        ), patch.object(
+            production,
             "_load_grade_model_features",
             return_value={
                 "g1": ("B19", ["b19_feature"]),
@@ -115,15 +137,25 @@ def test_grade_config_routes_official_class_groups_to_exact_feature_sets(self) -
         self.assertEqual(
             calls,
             [
-                ("class2", ["default_feature"], "production_as_of_model_b"),
-                ("g1", ["b19_feature"], "production_as_of_model_b+ablation:B19"),
-                ("g3", ["b10_feature"], "production_as_of_model_b+ablation:B10"),
+                (
+                    ("dirt-g1", "other"),
+                    ["default_feature", *NON_JRA_DIRT_GRADE_SHADOW_COLUMNS],
+                    production.DIRT_GRADE_MODEL_MODE,
+                ),
+                (("g1",), ["b19_feature"], "production_as_of_model_b+ablation:B19"),
+                (("g3",), ["b10_feature"], "production_as_of_model_b+ablation:B10"),
             ],
         )
         self.assertEqual(
-            result.groupby("race_class_label")["selected_model"].first().to_dict(),
-            {"class2": "Production Model B", "g1": "B19", "g3": "B10"},
+            result.groupby("race_id")["selected_model"].first().to_dict(),
+            {
+                "dirt-g1": production.DIRT_GRADE_MODEL_NAME,
+                "g1": "B19",
+                "g3": "B10",
+                "other": production.DIRT_GRADE_MODEL_NAME,
+            },
         )
+
     def test_international_score_prior_promotes_only_supported_horses(self) -> None:
         rows = pd.DataFrame({
             "race_id": ["r", "r", "r"],
@@ -241,6 +273,141 @@ def test_grade_config_routes_official_class_groups_to_exact_feature_sets(self) -
         self.assertEqual(target["E"]["course_gate_win_rate"], 0.0)
         self.assertEqual(target["E"]["course_gate_place_rate"], 1.0)
 
+    def test_rank00_starter_is_a_candidate_but_never_enters_history(self) -> None:
+        def race_row(day, race_number, umaban, rank, horse, ijyo="0"):
+            return {
+                "date": date(2026, 1, day), "idYear": 2026, "idMonthDay": f"01{day:02d}",
+                "idJyoCD": "05", "idKaiji": "01", "idNichiji": "01", "idRaceNum": f"{race_number:02d}",
+                "Umaban": umaban, "Wakuban": umaban, "KettoNum": horse, "Bamei": horse,
+                "KakuteiJyuni": rank, "headDataKubun": "7", "IJyoCD": ijyo,
+                "race_Kyori": 1600, "race_TrackCD": "10", "race_Honsyokin0": 10_000,
+                "Odds": 20, "Ninki": umaban,
+            }
+
+        rows = [
+            race_row(1, 1, 1, 1, "A"),
+            race_row(1, 1, 2, 2, "B"),
+            race_row(1, 1, 3, 0, "D", "4"),
+            race_row(2, 2, 1, 1, "D"),
+            race_row(2, 2, 2, 2, "E"),
+        ]
+
+        features = build_v1_features(rows, include_unfinished=True)
+        dnf_row = next(row for row in features if row["date"] == date(2026, 1, 1) and row["horse_id"] == "D")
+        next_start = next(row for row in features if row["date"] == date(2026, 1, 2) and row["horse_id"] == "D")
+
+        self.assertEqual(dnf_row["actual_rank"], 0)
+        self.assertEqual(dnf_row["target"], 0)
+        self.assertEqual(dnf_row["IJyoCD"], "4")
+        self.assertEqual(next_start["career_races"], 0)
+
+    def test_model_b_candidate_frame_can_restore_only_started_nonfinishers(self) -> None:
+        def raw_row(horse, rank, ijyo):
+            return {
+                "date": date(2025, 1, 1), "idYear": "2025", "idMonthDay": "0101",
+                "idJyoCD": "05", "idKaiji": "01", "idNichiji": "01", "idRaceNum": "01",
+                "KettoNum": horse, "KakuteiJyuni": rank, "IJyoCD": ijyo,
+                "headDataKubun": "7", "Odds": 20, "Ninki": 1,
+            }
+
+        data = [raw_row("winner", 1, "0"), raw_row("dnf", 0, "4"), raw_row("nonstarter", 0, "1")]
+
+        def fake_build(rows, include_unfinished=False):
+            return [{
+                "date": row["date"], "race_id": model_b.race_id(row), "horse_id": row["KettoNum"],
+                "idJyoCD": row["idJyoCD"], "surface": "芝", "actual_rank": int(row["KakuteiJyuni"]),
+                "IJyoCD": row["IJyoCD"], "odds": float(row["Odds"]), "headDataKubun": row["headDataKubun"],
+            } for row in rows]
+
+        with patch.object(model_b, "load_data", return_value=(data, {}, {})), \
+                patch.object(model_b, "build_v1_features", side_effect=fake_build), \
+                patch.object(model_b, "_class_label_for_race", return_value=next(iter(model_b.PREDICTION_CLASSES))), \
+                patch.object(model_b, "_race_first_prize", new=lambda row: 9_000_000):
+            baseline = model_b.historical_base_frame(pd.Timestamp("2025-02-01"))
+            expanded = model_b.historical_base_frame(pd.Timestamp("2025-02-01"), include_nonfinishers=True)
+
+        self.assertEqual(baseline["horse_id"].tolist(), ["winner"])
+        self.assertEqual(set(expanded["horse_id"]), {"winner", "dnf"})
+        self.assertEqual(int(expanded.set_index("horse_id").at["dnf", "actual_rank"]), 0)
+
+    def test_factorial_zero_relevance_does_not_shift_finisher_labels(self) -> None:
+        finishers = pd.DataFrame({
+            "race_id": ["r", "r", "r"],
+            "horse_id": ["a", "b", "c"],
+            "actual_rank": [1, 2, 3],
+        })
+        nonfinishers = pd.DataFrame({
+            "race_id": ["r"],
+            "horse_id": ["d"],
+            "actual_rank": [0],
+        })
+
+        expanded = nonfinisher_factorial.training_frame_with_zero_relevance(
+            finishers, nonfinishers
+        )
+        relevance = expanded.set_index("horse_id")["ranker_relevance"]
+        self.assertEqual(
+            relevance.loc[["a", "b", "c", "d"]].tolist(),
+            [3.0, 2.0, 1.0, 0.0],
+        )
+
+        legacy = nonfinisher_ab.training_frame_with_nonfinishers(finishers, nonfinishers)
+        legacy_ranks = legacy.set_index("horse_id")["ranker_actual_rank"]
+        legacy_relevance = legacy_ranks.max() - legacy_ranks + 1
+        self.assertEqual(legacy_relevance["d"], 1)
+        self.assertEqual(legacy_relevance["c"], 2)
+        np.testing.assert_array_equal(
+            walk_forward._ranker_relevance(
+                expanded.sort_values(["race_id", "ranker_actual_rank", "horse_id"]),
+                "ranker_actual_rank",
+            ).to_numpy(),
+            [3.0, 2.0, 1.0, 0.0],
+        )
+
+    def test_paired_confidence_intervals_resample_race_days(self) -> None:
+        before = pd.DataFrame({
+            "race_id": ["a", "b", "c"],
+            "date": pd.to_datetime(["2025-01-01", "2025-01-01", "2025-01-02"]),
+            "win_hit": [0.0, 0.0, 0.0], "place_hit": [0.0, 0.0, 0.0],
+            "top3_hit": [0.0, 0.0, 0.0], "win_return": [0.0, 0.0, 0.0],
+            "place_return": [0.0, 0.0, 0.0], "brier": [1.0, 1.0, 1.0],
+            "logloss": [1.0, 1.0, 1.0],
+        })
+        after = before.copy()
+        after.loc[0, ["win_hit", "win_return"]] = [1.0, 100.0]
+
+        with patch.object(nonfinisher_ab, "BOOTSTRAP_REPLICATES", 100):
+            intervals = nonfinisher_ab.bootstrap_differences(before, after)
+
+        win_hit = next(row for row in intervals if row["metric"] == "win_hit")
+        win_roi = next(row for row in intervals if row["metric"] == "win_roi_pct")
+        self.assertAlmostEqual(win_hit["difference"], 100 / 3)
+        self.assertAlmostEqual(win_roi["difference"], 100 / 3)
+        self.assertLessEqual(win_hit["ci95_low"], win_hit["difference"])
+        self.assertGreaterEqual(win_hit["ci95_high"], win_hit["difference"])
+
+    def test_race_metrics_support_dead_heat_winners(self) -> None:
+        rows = pd.DataFrame({
+            "race_id": ["dead-heat"] * 3,
+            "date": pd.to_datetime(["2025-01-01"] * 3),
+            "class_label": ["class2"] * 3,
+            "horse_id": ["winner-a", "winner-b", "third"],
+            "actual_rank": [1, 1, 3],
+            "target": [1, 1, 0],
+            "prediction_rank": [1, 2, 3],
+            "ranker_win_probability": [0.6, 0.3, 0.1],
+            "win_payout": [150.0, 150.0, 0.0],
+            "place_payout": [110.0, 110.0, 0.0],
+        })
+
+        result = nonfinisher_ab.race_metrics(rows).iloc[0]
+
+        self.assertEqual(result["win_hit"], 1.0)
+        self.assertEqual(result["place_hit"], 1.0)
+        self.assertEqual(result["top3_hit"], 1.0)
+        self.assertAlmostEqual(result["brier"], (0.6 - 0.5) ** 2 + (0.3 - 0.5) ** 2 + 0.1**2)
+        self.assertAlmostEqual(result["logloss"], (-np.log(0.6) - np.log(0.3)) / 2)
+
     def test_production_feature_set_excludes_negative_roi_features(self) -> None:
         removed = {
             "last3_distance", "race_total_top5_prize", "race_second_prize",
@@ -332,18 +499,25 @@ def test_grade_config_routes_official_class_groups_to_exact_feature_sets(self) -
         self.assertEqual(len(validated), 115)
 
     def test_prediction_returns_independent_going_scenarios_from_one_training_set(self) -> None:
-        features = production.model_b_features()
+        features = production.production_ranker_features()
         training = pd.DataFrame({
             "date": pd.to_datetime(["2026-09-10"]),
             "race_id": ["train"], "horse_id": ["h1"],
+            "surface": ["turf"], "race_class_label": ["class2"],
             **{feature: [0.0] for feature in features},
         })
         upcoming = pd.DataFrame({
             "date": pd.to_datetime(["2026-09-12"]),
             "race_id": ["race"], "horse_id": ["h2"], "odds": [20.0], "Ninki": [1],
+            "surface": ["turf"], "race_class_label": ["class2"],
+            **{feature: [0.0] for feature in production.ATTENTION_FEATURES},
             **{feature: [0.0] for feature in features},
         })
+        training = training.assign(
+            **{feature: 0.0 for feature in production.ATTENTION_FEATURES}
+        )
         seen = []
+        live_build_calls = []
 
         def fake_attach_v3(train, up, v3, scenario, columns):
             seen.append(scenario)
@@ -364,15 +538,26 @@ def test_grade_config_routes_official_class_groups_to_exact_feature_sets(self) -
         ), patch(
             "raceverse.review.live_features.attach_review_features", side_effect=lambda t, u, r, c: (t, u, c)
         ), patch(
-            "raceverse.v3.live.build_live_v3_features", return_value=pd.DataFrame()
+            "raceverse.v3.live.build_live_v3_features",
+            side_effect=lambda *args, **kwargs: (
+                live_build_calls.append(kwargs) or pd.DataFrame()
+            ),
         ), patch(
             "raceverse.v3.live.attach_v3_features", side_effect=fake_attach_v3
         ), patch.object(production, "forecast_ranker", side_effect=fake_forecast):
             results = production.predict_scenarios(pd.Timestamp("2026-09-12"), 1, (None, 1, 4))
 
         self.assertEqual(seen, [None, 1, 4])
+        self.assertEqual(
+            live_build_calls,
+            [{"include_non_jra_dirt_grade_shadow": True}],
+        )
         self.assertEqual(list(results), [None, 1, 4])
-        self.assertEqual([frame["feature_count"].iloc[0] for frame in results.values()], [115, 115, 115])
+        self.assertEqual([frame["feature_count"].iloc[0] for frame in results.values()], [118, 118, 118])
+        self.assertEqual(
+            [frame["selected_model"].iloc[0] for frame in results.values()],
+            [production.DIRT_GRADE_MODEL_NAME] * 3,
+        )
         self.assertEqual([frame["scenario_marker"].iloc[0] for frame in results.values()], [None, 1, 4])
 
     def test_forecast_uses_as_of_training_and_three_month_calibration(self) -> None:
@@ -432,6 +617,54 @@ def test_grade_config_routes_official_class_groups_to_exact_feature_sets(self) -
         self.assertEqual(result["evaluation_mode"].unique().tolist(), ["production_as_of"])
         self.assertAlmostEqual(result["ranker_win_probability"].sum(), 1.0)
         self.assertEqual(result["prediction_rank"].tolist(), [1, 2])
+
+    def test_ranker_scores_many_matches_independent_scores_and_hashes(self) -> None:
+        training = pd.DataFrame({
+            "race_id": ["r1", "r1", "r2", "r2", "r3", "r3"],
+            "horse_id": ["a", "b", "c", "d", "e", "f"],
+            "actual_rank": [1, 2, 1, 2, 1, 2],
+            "feature": [0.0, 1.0, 0.2, 0.8, 0.4, 0.6],
+        })
+        tests = [
+            pd.DataFrame({
+                "race_id": ["x", "x"],
+                "horse_id": ["g", "h"],
+                "feature": [0.1, 0.9],
+            }),
+            pd.DataFrame({
+                "race_id": ["y", "y", "y"],
+                "horse_id": ["i", "j", "k"],
+                "feature": [0.1, 0.5, 0.9],
+            }),
+        ]
+        many_hashes = []
+        many_scores = walk_forward.ranker_scores_many(
+            training, tests, ["feature"], model_hash_sink=many_hashes
+        )
+        separate_hashes = []
+        separate_scores = [
+            walk_forward.ranker_scores(
+                training, test, ["feature"], model_hash_sink=separate_hashes
+            )
+            for test in tests
+        ]
+        fitted_models = []
+        captured_hashes = []
+        captured_scores = walk_forward.ranker_scores(
+            training,
+            tests[0],
+            ["feature"],
+            model_hash_sink=captured_hashes,
+            model_sink=fitted_models,
+        )
+
+        self.assertEqual(many_hashes, [separate_hashes[0]])
+        self.assertEqual(separate_hashes[0], separate_hashes[1])
+        self.assertEqual(len(fitted_models), 1)
+        self.assertEqual(captured_hashes, separate_hashes[:1])
+        np.testing.assert_array_equal(captured_scores, separate_scores[0])
+        for batched, separate in zip(many_scores, separate_scores):
+            np.testing.assert_array_equal(batched, separate)
 
     def test_production_output_uses_decimal_odds_and_backtest_bet_rule(self) -> None:
         predictions = pd.DataFrame(

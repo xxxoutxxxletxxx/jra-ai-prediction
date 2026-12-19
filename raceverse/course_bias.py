@@ -3,7 +3,7 @@
 統計は「予測対象レースより前の日付」の確定結果だけから作る(同日のレースは使わない)。
 各出走の期待値は勝利=1/頭数・複勝(3着以内)=3/頭数で、比率 r = 実績 / 期待 を階層的にベイズ縮約する:
     r_L = (実績_L + K_L * r_親) / (期待_L + K_L)
-上位集計(馬場種別) -> コース(競馬場・距離・内外回り) -> 芝の使用コースA-D -> 開催時期x馬場状態 -> 同開催のこれまで、の順に
+上位集計(馬場種別) -> 詳細コース全体 -> 競馬場x馬場種別x開催週 -> 使用コースx開催週x馬場状態 -> 同開催・同コースのこれまで、の順に
 サンプルが少ない条件ほど親の値へ縮む。特徴量は対数比率で、勝敗確率には直接掛けず走破性能モデルの説明変数に使う。
 
 過去走の脚質は「その過去レースの序盤位置(結果)」から付けるが、予測対象レース自身の結果は一切使わない。
@@ -23,19 +23,26 @@ from raceverse.schemas import RaceBias
 
 LOGGER = logging.getLogger(__name__)
 N_STYLE, N_DRAW, N_DG, N_PACE = 4, 8, 3, 3
+N_DISTANCE_CHANGE = 3
 STYLE_NAMES = ["lead", "front", "stalk", "closer"]
 VALS = ["n", "e_win", "w", "e_place", "p"]
+NUMBER_RANK_GRID = np.linspace(0.0, 1.0, 9)
 
 S0 = ["surface"]
 S1 = ["track", "surface", "distance_m", "track_cd"]
 S2 = S1 + ["course_kubun"]
+S_TRACK_STAGE = ["track", "surface", "stage"]
 S3 = S2 + ["stage", "ggrp"]
-S4 = ["meet_id", "surface", "course_kubun"]
+S4 = S2 + ["meet_id"]
 D0 = ["surface", "fb"]
 D1 = S1 + ["fb"]
 D2 = D1 + ["course_kubun"]
+D_TRACK_STAGE = ["track", "surface", "stage", "fb"]
 D3 = D2 + ["stage", "ggrp"]
-D4 = ["meet_id", "surface", "course_kubun", "fb"]
+D4 = D2 + ["meet_id"]
+DC0 = S0
+DC1 = ["track", "surface"]
+DC2 = S2
 
 
 def draw_group(wakuban: np.ndarray) -> np.ndarray:
@@ -44,7 +51,8 @@ def draw_group(wakuban: np.ndarray) -> np.ndarray:
 
 
 def meet_stage(day: np.ndarray) -> np.ndarray:
-    return np.where(day <= 4, 0, np.where(day <= 8, 1, 2))
+    """0=開催1週目、1=2週目、2=3週目以降(開催日2日を1週とする)。"""
+    return np.where(day <= 2, 0, np.where(day <= 4, 1, 2))
 
 
 def going_group(going: np.ndarray) -> np.ndarray:
@@ -74,9 +82,28 @@ def _log(x: np.ndarray) -> np.ndarray:
 
 class CourseBiasEngine:
     def __init__(self, races: pd.DataFrame, runs: pd.DataFrame, cfg: CourseBiasConfig):
+        positive = (
+            cfg.number_rank_half_life_days,
+            cfg.number_rank_season_bandwidth_months,
+            cfg.number_rank_position_bandwidth,
+        )
+        nonnegative = (
+            cfg.number_rank_track_shrinkage,
+            cfg.number_rank_course_shrinkage,
+            cfg.number_rank_significance_z,
+        )
+        if not all(np.isfinite(value) and value > 0 for value in positive):
+            raise ValueError("number-rank half-life and smoothing bandwidths must be finite and positive")
+        if not all(np.isfinite(value) and value >= 0 for value in nonnegative):
+            raise ValueError("number-rank shrinkage and significance settings must be finite and nonnegative")
         self.cfg = cfg
         self.races = races
         self.H = self._history(races, runs)
+        if cfg.number_rank_enabled:
+            self._number_track_history, self._number_course_history = self._number_position_history()
+        else:
+            self._number_track_history, self._number_course_history = {}, {}
+        self._number_profile_cache: Dict[object, np.ndarray] = {}
         self._cache: Dict[object, RaceBias] = {}
 
     def _derived(self, frame: pd.DataFrame) -> pd.DataFrame:
@@ -90,8 +117,21 @@ class CourseBiasEngine:
         cols = ["race_id", "date", "surface", "track", "distance_m", "track_cd", "course_kubun", "meet_id", "meet_day",
                 "going", "pace_delta", "field_size"]
         confirmed = races.loc[~races["is_upcoming"], cols]
-        r = runs.loc[runs["finish"] > 0, ["race_id", "wakuban", "finish", "q_early", "early_rank"]]
+        run_cols = ["race_id", "horse_id", "wakuban", "finish", "q_early", "early_rank", "umaban", "popularity"]
+        r = runs.loc[runs["finish"] > 0, [c for c in run_cols if c in runs]].copy()
+        for column in ("umaban", "popularity"):
+            if column not in r:
+                r[column] = np.nan
         h = r.merge(confirmed, on="race_id", how="inner")
+        h["distance_change_group"] = -1
+        if "horse_id" in h:
+            h = h.sort_values(["horse_id", "date", "race_id"], kind="stable")
+            prior_distance = h.groupby("horse_id", sort=False)["distance_m"].shift()
+            prior_surface = h.groupby("horse_id", sort=False)["surface"].shift()
+            same_surface = prior_surface.eq(h["surface"])
+            h.loc[same_surface & prior_distance.eq(h["distance_m"]), "distance_change_group"] = 0
+            h.loc[same_surface & prior_distance.gt(h["distance_m"]), "distance_change_group"] = 1
+            h.loc[same_surface & prior_distance.lt(h["distance_m"]), "distance_change_group"] = 2
         h = h[h["field_size"] >= cfg.min_field].copy()
         h = self._derived(h)
         fs = h["field_size"].to_numpy(dtype=float)
@@ -100,6 +140,16 @@ class CourseBiasEngine:
         h["e_place"] = np.minimum(3.0, fs) / fs
         h["w"] = (h["finish"] == 1).astype(float)
         h["p"] = (h["finish"] <= 3).astype(float)
+        umaban = h["umaban"].to_numpy(dtype=float)
+        popularity = h["popularity"].to_numpy(dtype=float)
+        finish = h["finish"].to_numpy(dtype=float)
+        valid_rank = (
+            np.isfinite(umaban) & (umaban >= 1) & (umaban <= fs)
+            & np.isfinite(popularity) & (popularity >= 1) & (popularity <= fs)
+            & (finish <= fs) & (fs > 1)
+        )
+        h["number_position"] = np.where(valid_rank, (umaban - 1) / np.maximum(fs - 1, 1), np.nan)
+        h["rank_advantage"] = np.where(valid_rank, (popularity - finish) / np.maximum(fs - 1, 1), np.nan)
         q = h["q_early"].to_numpy(dtype=float)
         style = style_from_q(np.nan_to_num(q, nan=1.0), h["early_rank"].to_numpy() == 1, cfg.front_q, cfg.stalk_q)
         h["style"] = np.where(np.isfinite(q), style, -1)
@@ -112,6 +162,121 @@ class CourseBiasEngine:
         h["ps"] = np.where((bucket >= 0) & (h["style"] >= 0), bucket * N_STYLE + h["style"], -1)
         h["pd"] = np.where((bucket >= 0) & (dg >= 0), bucket * N_DG + dg, -1)
         return h
+
+    def _number_position_history(self):
+        h = self.H.dropna(subset=["number_position", "rank_advantage"]).copy()
+        course_keys = ["track", "surface", "distance_m", "track_cd", "course_kubun"]
+        track_keys = ["track", "surface"]
+
+        def pack(group):
+            group = group.sort_values("date", kind="stable")
+            return (
+                group["date"].to_numpy(dtype="datetime64[D]").astype(np.int64),
+                group["date"].dt.month.to_numpy(dtype=np.int8),
+                group["number_position"].to_numpy(dtype=float),
+                group["rank_advantage"].to_numpy(dtype=float),
+            )
+
+        track_history = {
+            key if isinstance(key, tuple) else (key,): pack(group)
+            for key, group in h.groupby(track_keys, sort=False, dropna=False)
+        }
+        course_history = {
+            key if isinstance(key, tuple) else (key,): pack(group)
+            for key, group in h.groupby(course_keys, sort=False, dropna=False)
+        }
+        return track_history, course_history
+
+    def _position_statistics(self, history, target_date: pd.Timestamp):
+        empty_mean = np.zeros(len(NUMBER_RANK_GRID), dtype=float)
+        empty_se = np.full(len(NUMBER_RANK_GRID), np.inf, dtype=float)
+        empty_n = np.zeros(len(NUMBER_RANK_GRID), dtype=float)
+        if history is None:
+            return empty_mean, empty_se, empty_n
+
+        date_days, months, positions, scores = history
+        target_day = np.datetime64(pd.Timestamp(target_date).date(), "D").astype(np.int64)
+        stop = np.searchsorted(date_days, target_day, side="left")
+        if stop == 0:
+            return empty_mean, empty_se, empty_n
+
+        date_days = date_days[:stop]
+        months = months[:stop]
+        positions = positions[:stop]
+        scores = scores[:stop]
+        age_days = target_day - date_days
+        time_weight = np.exp2(-age_days / self.cfg.number_rank_half_life_days)
+        month_delta = np.abs(months.astype(int) - pd.Timestamp(target_date).month)
+        month_delta = np.minimum(month_delta, 12 - month_delta)
+        season_weight = np.exp(
+            -0.5 * (month_delta / self.cfg.number_rank_season_bandwidth_months) ** 2
+        )
+        base_weight = time_weight * season_weight
+        position_weight = np.exp(
+            -0.5 * ((positions[:, None] - NUMBER_RANK_GRID[None, :])
+                    / self.cfg.number_rank_position_bandwidth) ** 2
+        )
+        weights = base_weight[:, None] * position_weight
+        sum_weight = weights.sum(axis=0)
+        sum_weight_sq = np.square(weights).sum(axis=0)
+        mean = np.divide(
+            (weights * scores[:, None]).sum(axis=0),
+            sum_weight,
+            out=empty_mean.copy(),
+            where=sum_weight > 0,
+        )
+        variance = np.maximum(
+            np.divide(
+                (weights * np.square(scores[:, None])).sum(axis=0),
+                sum_weight,
+                out=np.zeros_like(sum_weight),
+                where=sum_weight > 0,
+            ) - np.square(mean),
+            0.0,
+        )
+        effective_n = np.divide(
+            np.square(sum_weight),
+            sum_weight_sq,
+            out=empty_n.copy(),
+            where=sum_weight_sq > 0,
+        )
+        standard_error = np.sqrt(np.divide(
+            variance, effective_n, out=np.full_like(variance, np.inf), where=effective_n > 0
+        ))
+        return mean, standard_error, effective_n
+
+    def _number_rank_profile(self, race: pd.Series) -> Optional[np.ndarray]:
+        if not self.cfg.number_rank_enabled:
+            return None
+        course_key = tuple(race[c] for c in ("track", "surface", "distance_m", "track_cd", "course_kubun"))
+        track_key = (race["track"], race["surface"])
+        target_date = pd.Timestamp(race["date"])
+        cache_key = (target_date, course_key)
+        if cache_key in self._number_profile_cache:
+            return self._number_profile_cache[cache_key]
+
+        track_mean, track_se, track_n = self._position_statistics(
+            self._number_track_history.get(track_key), target_date
+        )
+        track_weight = track_n / (track_n + self.cfg.number_rank_track_shrinkage)
+        parent = track_mean * track_weight
+        parent_se = np.zeros_like(track_se)
+        np.multiply(track_se, track_weight, out=parent_se, where=track_n > 0)
+
+        course_mean, course_se, course_n = self._position_statistics(
+            self._number_course_history.get(course_key), target_date
+        )
+        course_weight = course_n / (course_n + self.cfg.number_rank_course_shrinkage)
+        profile = parent + course_weight * (course_mean - parent)
+        course_se = np.where(course_n > 0, course_se, 0.0)
+        standard_error = np.sqrt(
+            np.square((1.0 - course_weight) * parent_se)
+            + np.square(course_weight * course_se)
+        )
+        supported = np.abs(profile) >= self.cfg.number_rank_significance_z * standard_error
+        profile = np.where(supported & np.isfinite(profile), profile, 0.0)
+        self._number_profile_cache[cache_key] = profile
+        return profile
 
     @staticmethod
     def _codes(a: pd.DataFrame, b: pd.DataFrame, cols: List[str]):
@@ -174,10 +339,21 @@ class CourseBiasEngine:
             res = self._chain(q, levels, cat, ks, None if prior is None else prior[0], None if prior is None else prior[1])
             return [{k: v.reshape(R, count) for k, v in r.items()} for r in res]
 
-        style = chain([S0, S1, S2, S3, S4], "style", N_STYLE, cfg.k_win)
-        draw = chain([D0, D1, D2, D3, D4], "wakuban_c", N_DRAW + 1, cfg.k_win)  # 先頭列(0)は未使用: 枠番1-8は列1-8
+        style = chain([S0, S1, S2], "style", N_STYLE, cfg.k_win[:3])
+        style += chain(
+            [S_TRACK_STAGE, S3, S4], "style", N_STYLE,
+            [cfg.k_track_stage, *cfg.k_win[3:]],
+            (style[2]["rw"].reshape(-1), style[2]["rp"].reshape(-1)),
+        )
+        draw = chain([D0, D1, D2], "wakuban_c", N_DRAW + 1, cfg.k_win[:3])
+        draw += chain(
+            [D_TRACK_STAGE, D3, D4], "wakuban_c", N_DRAW + 1,
+            [cfg.k_track_stage, *cfg.k_win[3:]],
+            (draw[2]["rw"].reshape(-1), draw[2]["rp"].reshape(-1)),
+        )  # 先頭列(0)は未使用: 枠番1-8は列1-8
         draw = [{k: v[:, 1:] for k, v in r.items()} for r in draw]
         dgs = chain([D0, D1, D2], "dg", N_DG, cfg.k_dg)
+        distance_change = chain([DC0, DC1, DC2], "distance_change_group", N_DISTANCE_CHANGE, cfg.k_win[:3])
 
         s2w, s2p = style[2]["rw"], style[2]["rp"]
         s0w, s0p = style[0]["rw"], style[0]["rp"]
@@ -216,11 +392,16 @@ class CourseBiasEngine:
         for i, pos in enumerate(races.index):
             key = (int(pos), int(going_override)) if going_override is not None else int(pos)
             self._cache[key] = RaceBias(
-                style_win=_log(style[4]["rw"][i]), style_place=_log(style[4]["rp"][i]),
-                style_n=style[2]["n"][i], style_n_meet=style[4]["n"][i],
-                draw_win=_log(draw[4]["rw"][i]), draw_place=_log(draw[4]["rp"][i]),
-                draw_n=draw[2]["n"][i], draw_n_meet=draw[4]["n"][i],
+                style_win=_log(style[5]["rw"][i]), style_place=_log(style[5]["rp"][i]),
+                style_n=style[2]["n"][i], style_n_meet=style[5]["n"][i],
+                draw_win=_log(draw[5]["rw"][i]), draw_place=_log(draw[5]["rp"][i]),
+                draw_n=draw[2]["n"][i], draw_n_meet=draw[5]["n"][i],
                 inter=inter[i], pstyle_win=pstyle_w[i], pstyle_place=pstyle_p[i], pdraw=pdraw[i],
+                distance_change_win=_log(distance_change[2]["rw"][i]),
+                distance_change_place=_log(distance_change[2]["rp"][i]),
+                number_rank_profile=(
+                    self._number_rank_profile(races.loc[pos]) if cfg.number_rank_enabled else None
+                ),
                 front_q=cfg.front_q, stalk_q=cfg.stalk_q, pace_edges=edges,
             )
 
@@ -231,7 +412,19 @@ class CourseBiasEngine:
         return self._cache[key]
 
 
-def bias_feature_block(bias: RaceBias, wakuban: np.ndarray, q_adj: np.ndarray, pace: np.ndarray) -> Dict[str, np.ndarray]:
+def number_rank_advantage(bias: RaceBias, umaban: np.ndarray, field_size: Optional[int]) -> np.ndarray:
+    numbers = np.asarray(umaban, dtype=float)
+    if field_size is None or field_size <= 1 or bias.number_rank_profile is None:
+        return np.zeros(len(numbers), dtype=float)
+    valid = np.isfinite(numbers) & (numbers >= 1) & (numbers <= field_size)
+    relative_number = np.where(valid, (numbers - 1) / (field_size - 1), 0.5)
+    values = np.interp(np.clip(relative_number, 0.0, 1.0), NUMBER_RANK_GRID, bias.number_rank_profile)
+    return np.where(valid, values, 0.0)
+
+
+def bias_feature_block(bias: RaceBias, wakuban: np.ndarray, q_adj: np.ndarray, pace: np.ndarray,
+                       umaban: Optional[np.ndarray] = None, field_size: Optional[int] = None,
+                       distance_change_group: Optional[np.ndarray] = None) -> Dict[str, np.ndarray]:
     """[S,N]のバイアス特徴量(中心化前)。脚質・ペース区分はシミュレーションの値から決める。"""
     sid = style_ids(q_adj, bias.front_q, bias.stalk_q)
     wk = np.clip(np.asarray(wakuban, dtype=int), 1, 8)
@@ -240,13 +433,29 @@ def bias_feature_block(bias: RaceBias, wakuban: np.ndarray, q_adj: np.ndarray, p
     s, n = q_adj.shape
     draw_win = np.broadcast_to(bias.draw_win[wk - 1][None, :], (s, n))
     draw_place = np.broadcast_to(bias.draw_place[wk - 1][None, :], (s, n))
+    number_rank_bias = (
+        np.zeros(n, dtype=float) if umaban is None
+        else number_rank_advantage(bias, umaban, field_size)
+    )
+    distance_win = np.zeros(n, dtype=float)
+    distance_place = np.zeros(n, dtype=float)
+    if distance_change_group is not None:
+        groups = np.asarray(distance_change_group, dtype=int)
+        valid = (groups >= 0) & (groups < N_DISTANCE_CHANGE)
+        if bias.distance_change_win is not None:
+            distance_win[valid] = bias.distance_change_win[groups[valid]]
+        if bias.distance_change_place is not None:
+            distance_place[valid] = bias.distance_change_place[groups[valid]]
     return {
         "style_win_bias_c": bias.style_win[sid],
         "style_place_bias_c": bias.style_place[sid],
         "draw_win_bias_c": draw_win,
         "draw_place_bias_c": draw_place,
+        "number_rank_advantage_c": np.broadcast_to(number_rank_bias[None, :], (s, n)),
         "style_draw_interaction_c": bias.inter[sid, dg[None, :]],
         "pace_style_win_bias_c": bias.pstyle_win[pb, sid],
         "pace_style_place_bias_c": bias.pstyle_place[pb, sid],
         "pace_draw_interaction_c": bias.pdraw[pb, dg[None, :]],
+        "course_distance_change_win_bias_c": np.broadcast_to(distance_win[None, :], (s, n)),
+        "course_distance_change_place_bias_c": np.broadcast_to(distance_place[None, :], (s, n)),
     }

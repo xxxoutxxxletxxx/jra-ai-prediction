@@ -24,6 +24,13 @@ from raceverse.store import Store
 from raceverse.winning_time_model import TIME_LEVELS, TimeModel
 
 LOGGER = logging.getLogger(__name__)
+EXPERIMENTAL_PERF_LEVELS = {"formation_bias_distance_change", "pace_distance_change"}
+
+
+def _performance_levels(cfg: RaceverseConfig):
+    if cfg.performance.distance_change_experiment:
+        return PERF_LEVELS
+    return {level: columns for level, columns in PERF_LEVELS.items() if level not in EXPERIMENTAL_PERF_LEVELS}
 
 
 @dataclass
@@ -87,7 +94,8 @@ def compute_oof_cache(store: Store, ds: Dataset, cfg: RaceverseConfig, time_tabl
         n_rows = len(perf_table["race_pos"])
         months = _months(perf_table["date"], cfg.refit_unit)
         first = np.datetime64(pd.Timestamp(cfg.winning_time.train_start) + pd.DateOffset(months=12))
-        perf_mu = {lv: np.full((n_rows, perf_table["F"].shape[1]), np.nan) for lv in PERF_LEVELS}
+        perf_levels = _performance_levels(cfg)
+        perf_mu = {lv: np.full((n_rows, perf_table["F"].shape[1]), np.nan) for lv in perf_levels}
         for month in np.unique(months[months >= first]):
             train = perf_table["date"] < month
             if train.sum() < cfg.performance.min_train_races * cfg.performance.training_draws:
@@ -95,7 +103,7 @@ def compute_oof_cache(store: Store, ds: Dataset, cfg: RaceverseConfig, time_tabl
             rows = months == month
             ok_train = perf_table["ok"][train]
             bounds = _winsor_bounds(perf_table["z"][train][ok_train], cfg.performance.margin_winsor)
-            for level in PERF_LEVELS:
+            for level in perf_levels:
                 x, z = _perf_xy(perf_table, train, level, bounds)
                 coef, b = fit_ridge(x, z, cfg.performance.ridge_alpha)
                 cols = level_indices(level)
@@ -209,7 +217,7 @@ def fit_bundle(store: Store, ds: Dataset, cfg: RaceverseConfig, oof: OOFCache, a
 
     perf_models: Dict[str, PerfModel] = {}
     if oof.perf_table is not None:
-        for level in PERF_LEVELS:
+        for level in _performance_levels(cfg):
             model = _fit_perf_model(level, oof.perf_table, oof, cutoff, cfg, warnings)
             if model is not None:
                 perf_models[level] = model

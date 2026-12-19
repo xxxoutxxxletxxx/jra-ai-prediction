@@ -17,6 +17,7 @@ class HistoryAsOfTest(unittest.TestCase):
         runs = pd.DataFrame({
             "horse_id": ["A", "A", "A", "B"], "date": dates, "q_early": [0.1, 0.2, 0.3, 0.9],
             "jockey_idx": [1, 2, 3, 4], "early_corner_idx": [1, 1, 1, 1], "closing_rel": [-0.5, -0.4, -0.3, 0.2],
+            "distance_m": [1800, 1600, 2000, 1200], "surface": ["turf", "turf", "dirt", "turf"],
         })
         return runs
 
@@ -27,6 +28,8 @@ class HistoryAsOfTest(unittest.TestCase):
         np.testing.assert_allclose(h.q[2, :2], [0.2, 0.1], atol=1e-6)  # 1走前=0.2, 2走前=0.1
         self.assertTrue(np.isnan(h.q[3]).all())                       # 別馬の履歴は混ざらない
         self.assertEqual(h.jockey[2, 0], 2)
+        self.assertEqual(h.last_distance_m[2], 1600)
+        self.assertEqual(h.last_surface[2], "turf")
 
     def test_future_value_change_does_not_alter_past_rows(self):
         a = build_run_history(self._runs(), n_hist=3)

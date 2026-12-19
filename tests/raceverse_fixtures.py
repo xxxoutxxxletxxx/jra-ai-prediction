@@ -34,7 +34,8 @@ def make_ctx(n: int = 10, seed: int = 0, with_track: bool = True, cold_idx=()) -
         closing_skill=rng.normal(0, 0.5, n).astype(np.float32), rest_days=rng.integers(7, 120, n).astype(np.float32),
         age=rng.integers(3, 7, n).astype(float), weight_carried=rng.normal(56, 1.5, n), ability=rng.normal(0, 1, n),
         odds=rng.uniform(2, 50, n), track_context=track, horse_idx=np.arange(n),
-        wakuban=np.clip(np.ceil(np.arange(1, n + 1) * 8.0 / n).astype(int), 1, 8),
+        wakuban=np.clip(np.ceil(np.arange(1, n + 1) * 8.0 / n).astype(int), 1, 8), field_size=n,
+        distance_change_group=np.arange(n, dtype=np.int8) % 3,
     )
 
 
@@ -45,6 +46,7 @@ def make_bias(seed: int = 0, front_q: float = 0.30, stalk_q: float = 0.70) -> Ra
         style_n_meet=np.full(4, 10.0), draw_win=rng.normal(0, 0.15, 8), draw_place=rng.normal(0, 0.1, 8),
         draw_n=np.full(8, 300.0), draw_n_meet=np.full(8, 12.0), inter=rng.normal(0, 0.1, (4, 3)),
         pstyle_win=rng.normal(0, 0.2, (3, 4)), pstyle_place=rng.normal(0, 0.1, (3, 4)), pdraw=rng.normal(0, 0.05, (3, 3)),
+        distance_change_win=np.array([-0.2, 0.1, 0.3]), distance_change_place=np.array([-0.1, 0.05, 0.15]),
         front_q=front_q, stalk_q=stalk_q, pace_edges=np.array([-0.35, 0.35]),
     )
 

@@ -67,6 +67,11 @@ raceverse/
 #   高速確認: --sims 1000 --max-races-per-month 40 --out /tmp/bt
 #   レベル指定: --levels base,formation,pace
 #   コースバイアス追加版との比較: --levels formation,formation_bias,pace,pace_bias
+#   公開用の週次paceモデルに距離変更特徴量を加える非本番5年比較:
+.venv/bin/python -m raceverse.cli --config configs/raceverse_weekly.yaml backtest \
+    --start 2021-09-01 --end 2026-09-01 \
+    --levels pace,pace_distance_change --sims 1000 \
+    --out reports/raceverse/distance_change_weekly_experiment_202109_202609
 
 # 5. 週次再学習版(先週までの結果で今週を予測。月次版は変更なし)
 .venv/bin/python -m raceverse.adapters.existing_ability --weekly --start 2019-01-01 --end 2026-09-01
@@ -78,6 +83,8 @@ raceverse/
 ```
 
 `predict --going-scenarios` は未開催レースだけを馬場コード1〜4で再計算し、`*_going-1` 〜 `*_going-4` のJSON/CSV/Markdownを出力する。基準時計・前半基準・馬場速度・コースバイアス・ペース・走破性能を各条件で再評価する。`simulate` と `backtest` は従来どおり実馬場1条件のみ。未開催出走馬にRanker能力値がない場合、馬は除外せず能力を中立値で補完し、予測レポートに件数を警告する。
+
+`formation_bias_distance_change` と `pace_distance_change` はバックテストで明示指定したときだけ学習する実験レベル。直近の完走平地レースから同距離・短縮・延長を分け、現コースにおける過去成績の勝率比・複勝率比を予測日より前の結果だけで階層縮約して走破性能特徴量に加える。公開用週次スクリプトが選ぶ `pace` との比較には `pace,pace_distance_change` を使う。既定設定、本番 `predict`、公開予想には適用しない。
 
 ## Ranker能力閾値・牝馬限定戦補正のWalk-Forward検証
 
@@ -116,7 +123,7 @@ PYTHONPATH=. .venv/bin/python -m unittest tests.test_ranker_production_parity
 
 `tests/raceverse_fixtures.py` の合成データはテスト専用で、実データの結果とは混ぜない。
 
-本番の `predict` / `simulate` は `formation` を既定とし、`formation` / `pace` / `formation_bias` / `pace_bias` を選択可能。
+本番の `predict` / `simulate` は `formation_bias` を既定とし、`formation` / `pace` / `formation_bias` / `pace_bias` を選択可能。
 勝率・走破性能モデルの `full` は廃止し、学習・予測・バックテストでは使用しない。
 過去の予測・検証成果物は記録として保持する。決着時計モデル内部の `full` は別機能であり、引き続き使用する。
 
@@ -124,14 +131,22 @@ PYTHONPATH=. .venv/bin/python -m unittest tests.test_ranker_production_parity
 
 目的変数(各馬の走破時計 - 出走馬平均)と既存特徴量(`ability_c`, `q_c`, `slot_c` ほか)は変えず、走破性能モデルに説明変数を足した版。
 
-- 統計の単位: 競馬場 x 芝/ダート x 距離 x 内外回り(`TrackCD`) x 芝の使用コースA-D(`CourseKubunCD`) x 開催時期(前半/中盤/後半) x 馬場状態、
+- 統計の単位: 競馬場 x 芝/ダート x 距離 x 内外回り(`TrackCD`) x 芝の使用コースA-D(`CourseKubunCD`) x 開催週(1週目/2週目/3週目以降) x 馬場状態、
   および同開催(開催回)のこれまでの開催日。脚質(逃げ/先行/差し/追込)と枠番(1-8)ごとに、出走数・1着数・3着以内数を集計する。
-- 実績 / 期待(勝利=1/頭数、複勝=3/頭数)の比率を、馬場種別 -> コース -> 使用コース -> 開催時期x馬場 -> 同開催の順にベイズ縮約し、対数比率を特徴量にする。サンプル数は `RaceBias` とレース出力 `course_bias_sample_counts` に保持する。
+- 実績 / 期待(勝利=1/頭数、複勝=3/頭数)の比率を、馬場種別 -> 詳細コース全体 -> 競馬場 x 芝/ダート x 開催週 -> 詳細コース x 開催週 x 馬場 -> 同開催の順にベイズ縮約し、対数比率を特徴量にする。競馬場別の開催週傾向は距離・レイアウト・使用コースをまたいで共有するが、芝とダートは分離する。`k_track_stage`(既定30期待勝数)で競馬場別傾向を詳細コース全体の値へ縮約する。サンプル数は `RaceBias` とレース出力 `course_bias_sample_counts` に保持する。
 - リーク防止: 予測対象レースの日付より前の確定結果だけを使う(同日は使わない)。実際の脚質(`KyakusituKubun`)は使わず、過去走の序盤位置から脚質を付ける。予測側の脚質はシミュレーションで抽選した序盤位置(先頭1頭=逃げ)から決める。
 - 追加特徴量(すべてレース内中心化): `style_win_bias_c`, `style_place_bias_c`, `draw_win_bias_c`, `draw_place_bias_c`, `style_draw_interaction_c`(formation_bias 以降)、
+  `number_rank_advantage_c`(人気順位−着順を頭数で正規化した相対馬番プロファイル)、
   `pace_style_win_bias_c`, `pace_style_place_bias_c`, `pace_draw_interaction_c`(pace_bias のみ。抽選したペース(速/中/遅)ごとの同コース比差分)。
+- 馬番位置プロファイル: 位置は`(馬番−1)/(頭数−1)`で内から外へ正規化。実績は`(人気順位−着順)/(頭数−1)`で、プラスは人気より好走を表す。
+  競馬場・芝/ダート・詳細コース別に、暦月の循環カーネル(幅1.5か月)と2年の半減期で季節・年次変化を追い、相対馬番方向もガウス平滑化(幅0.18)する。
+  詳細コースの値は競馬場・馬場種別の値へ縮約し、推定差が約1.96標準誤差に届かない位置は0にするため、根拠が弱い番号だけに不利・有利を作らない。
+  利用は`course_bias.number_rank_enabled`で独立制御し、既定・週次設定とも無効。再検証時に有効化する場合も、既存の枠順・脚質・脚質×枠・slot特徴量とは別に切り替える。
+  対象日より前の確定結果だけを使用。レースJSON・馬別出力にプロファイルを出すのは有効時のみ。
 - 全レベルの走破性能モデルには、良を基準とした `ability_c × 馬場状態(稍重/重/不良)` の交互作用も含む。係数は過去の走破時計偏差からWalk-Forwardで学習し、手動の馬場係数は使わない。
 - 勝率・複勝率は勝敗確率に直接掛けず、Ridge の説明変数としてのみ使う。
+- 開催週は開催日1〜2日目を1週目、3〜4日目を2週目、5日目以降を3週目以降として扱う。コースキーに`TrackCD`と`CourseKubunCD`を含め、コース替わりは別条件として集計する。同開催の実績も日付厳密前の結果だけで更新するため、週1の固定バイアスを週2以降へ持ち越さず、後半は当該コース・開催のas-of実績へ縮約する。
+- 騎手の勝率・連対率・複勝率は、競馬場×馬場×距離×トラックコード×使用コース単位で過去実績を集計する。騎手全体から段階的に詳細コースへ縮約し、少数標本の極端な率を抑えたうえで、対数オッズをレース内中心化して走破性能モデルに渡す。シミュレーション出力には参照した3率も表示する。
 - 検証結果(2025-10〜2026-09, 1545レース): 相対走破時計の誤差は微減だが、勝率・Top1・回収率の改善は確認できなかった。詳細は `reports/raceverse/backtest_course_bias_202510_202610/summary.md`。
 
 ## 実データ対応表

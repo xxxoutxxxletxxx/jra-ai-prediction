@@ -36,10 +36,18 @@ raceverse:
     enabled: true
 
   performance:
-    level: formation
+    level: formation_bias
 
   course_bias:
     enabled: true
+    number_rank_enabled: false
+    k_track_stage: 30
+    number_rank_half_life_days: 730
+    number_rank_season_bandwidth_months: 1.5
+    number_rank_position_bandwidth: 0.18
+    number_rank_track_shrinkage: 30
+    number_rank_course_shrinkage: 30
+    number_rank_significance_z: 1.96
 
   calibration:
     enabled: true

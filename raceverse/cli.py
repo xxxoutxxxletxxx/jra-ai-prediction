@@ -96,11 +96,14 @@ def cmd_prepare(args) -> None:
 
 def cmd_backtest(args) -> None:
     from raceverse.backtest import LEVELS, run_backtest
+    from raceverse.training import EXPERIMENTAL_PERF_LEVELS
 
     cfg = load_config(args.config)
     cfg.random_seed = args.seed if args.seed is not None else cfg.random_seed
-    P = prepare(cfg, use_cache=not args.rebuild)
     levels = args.levels if args.levels is not None else LEVELS
+    if EXPERIMENTAL_PERF_LEVELS.intersection(levels):
+        cfg.performance.distance_change_experiment = True
+    P = prepare(cfg, use_cache=not args.rebuild)
     summary = run_backtest(P, out_dir=args.out, n_sims=args.sims, levels=levels,
                            max_races_per_month=args.max_races_per_month, test_start=args.start, test_end=args.end)
     print(f"done in {summary['runtime_sec']:.0f}s -> {args.out or REPORT_DIR}")
@@ -238,7 +241,7 @@ def build_parser() -> argparse.ArgumentParser:
     b.add_argument("--start", default=None)
     b.add_argument("--end", default=None)
     b.add_argument("--levels", type=_parse_backtest_levels, default=None,
-                   help="base,formation,pace,formation_bias,pace_bias (既定: base,formation,pace)")
+                   help="base,formation,pace,formation_bias,pace_bias,formation_bias_distance_change,pace_distance_change")
     b.add_argument("--max-races-per-month", type=int, default=None)
     b.add_argument("--seed", type=int, default=None)
     b.add_argument("--out", type=Path, default=None)
@@ -246,7 +249,8 @@ def build_parser() -> argparse.ArgumentParser:
         p = sub.add_parser(name)
         p.add_argument("--sims", type=int, default=10_000)
         p.add_argument("--seed", type=int, default=None)
-        p.add_argument("--level", default="formation", choices=["formation", "pace", "formation_bias", "pace_bias"])
+        p.add_argument("--level", default="formation_bias",
+                       choices=["base", "formation", "pace", "formation_bias", "pace_bias"])
         p.add_argument("--out", type=Path, default=None)
         if name == "predict":
             p.add_argument("--date", required=True)

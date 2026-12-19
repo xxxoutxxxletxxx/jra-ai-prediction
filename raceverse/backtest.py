@@ -23,13 +23,14 @@ from raceverse.pace_display import pace_display_bucket_index, thresholds_for
 from raceverse.periods import next_period, period_range, period_start
 from raceverse.pipeline import Prepared
 from raceverse.simulator import simulate_race
+from raceverse.training import EXPERIMENTAL_PERF_LEVELS
 from raceverse.winning_time_model import time_features
 
 LOGGER = logging.getLogger(__name__)
 LEVELS = ["base", "formation", "pace"]
 BIAS_LEVELS = ["formation_bias", "pace_bias"]
 MULTI_LEVELS = ["formation_multi", "pace_multi"]
-ALL_LEVELS = LEVELS + BIAS_LEVELS + MULTI_LEVELS
+ALL_LEVELS = LEVELS + BIAS_LEVELS + MULTI_LEVELS + sorted(EXPERIMENTAL_PERF_LEVELS)
 BIAS_PAIRS = [("formation", "formation_bias"), ("pace", "pace_bias")]
 EXISTING_WF_CSV = Path(__file__).resolve().parents[1] / "reports" / "ranker_walk_forward_86_features" / "walk_forward_predictions.csv"
 

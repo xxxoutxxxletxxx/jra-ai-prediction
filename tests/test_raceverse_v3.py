@@ -5,7 +5,7 @@ import pandas as pd
 
 from raceverse.v3 import furlong, going, position
 from raceverse.v3.data import day_numbers, decay_matrix
-from raceverse.v3.external import add_time_z, profile_with_external
+from raceverse.v3.external import LOCAL_GRADE_SHADOW_COLUMNS, add_time_z, profile_with_external
 
 
 def _runs(dates, going_codes, y, surface="turf", horse="h1"):
@@ -171,6 +171,7 @@ class ExternalTest(unittest.TestCase):
 
         out = profile_with_external(runs, ext, calibration)
 
+        self.assertTrue(set(LOCAL_GRADE_SHADOW_COLUMNS).isdisjoint(out.columns))
         first, later = out.iloc[0], out.iloc[1]
         self.assertGreater(first["v3_intl_g1_score"], 0.8)
         self.assertGreater(first["v3_intl_g1_win_count"], 0.9)

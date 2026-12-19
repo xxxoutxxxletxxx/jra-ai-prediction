@@ -20,6 +20,7 @@ from raceverse.formation_sampler import sample_formation
 from raceverse.pace_display import pace_display_bucket_index, thresholds_for
 from raceverse.pace_features import FEATURE_INDEX, pace_features
 from raceverse.pace_residuals import group_key
+from raceverse.course_bias import number_rank_advantage
 from raceverse.performance import PACELESS_FALLBACK, PERF_FEATURES, PERF_LEVELS, perf_features
 from raceverse.schemas import RaceContext
 from raceverse.training import ModelBundle
@@ -70,13 +71,15 @@ def simulate_race(
     snap: Dict[str, np.ndarray],
     cfg: RaceverseConfig,
     n_sims: Optional[int] = None,
-    perf_level: str = "formation",
+    perf_level: str = "formation_bias",
     seed: Optional[int] = None,
     first_turn_default: float = 400.0,
     keep_samples: bool = False,
 ) -> SimulationResult:
     if perf_level not in PERF_LEVELS:
         raise ValueError(f"unsupported RACEVERSE performance level: {perf_level}")
+    if ctx.bias is not None and not cfg.course_bias.number_rank_enabled:
+        ctx = replace(ctx, bias=replace(ctx.bias, number_rank_profile=None))
     ctx = _zero_base_abilities(ctx)
     s = int(n_sims or cfg.n_simulations)
     seed = cfg.random_seed if seed is None else seed
@@ -143,6 +146,10 @@ def simulate_race(
     rel_dev = dev - dev.mean(axis=1, keepdims=True)  # 出走馬平均基準の相対走破時計(秒, 正=遅い)
     result.horses["mean_rel_time_sec"] = rel_dev.mean(axis=0)
     result.horses["wakuban"] = ctx.wakuban if ctx.wakuban is not None else np.nan
+    if ctx.jockey_course_rates is not None:
+        result.horses["jockey_course_win_rate"] = ctx.jockey_course_rates[:, 0]
+        result.horses["jockey_course_top2_rate"] = ctx.jockey_course_rates[:, 1]
+        result.horses["jockey_course_place_rate"] = ctx.jockey_course_rates[:, 2]
     if ctx.bias is not None:
         result.race["course_bias_sample_counts"] = {
             "style_runs_at_course": ctx.bias.style_n.astype(int).tolist(),
@@ -150,6 +157,14 @@ def simulate_race(
             "draw_runs_at_course": ctx.bias.draw_n.astype(int).tolist(),
             "draw_runs_in_meet": ctx.bias.draw_n_meet.astype(int).tolist(),
         }
+        if ctx.bias.number_rank_profile is not None:
+            result.horses["number_rank_advantage"] = number_rank_advantage(
+                ctx.bias, ctx.umaban, ctx.field_size or int(np.max(ctx.umaban))
+            )
+            result.race["number_rank_profile"] = {
+                "relative_position": np.linspace(0.0, 1.0, len(ctx.bias.number_rank_profile)).tolist(),
+                "popularity_rank_advantage": ctx.bias.number_rank_profile.tolist(),
+            }
     if keep_samples:
         result.samples = {"ranks": ranks, "margin": margin, "horse_time": horse_time, "win_time": win_time,
                           "pace_delta": pace_delta, "mu_delta": mu_delta, "bucket": bucket, "q_adj": form.q_adj,
@@ -190,6 +205,9 @@ def _summarize(ctx, form, ranks, horse_time, win_time, pace_delta, mu_delta, ear
     race: Dict[str, object] = {
         "engine": "RACEVERSE", "version": "0.6", "race_id": ctx.race_id, "simulations": s, "seed": seed,
         "perf_level": perf_level, "going": int(ctx.going), "model_as_of": str(bundle.as_of.date()),
+        "number_rank_profile_enabled": bool(
+            ctx.bias is not None and ctx.bias.number_rank_profile is not None
+        ),
         "data_cutoff": track.reference_cutoff if track else str((ctx.date - pd.Timedelta(days=1)).date()),
         "reference_early_split_sec": None if not np.isfinite(ctx.early_ref) else ctx.early_ref,
         "early_section_m": None if not np.isfinite(ctx.early_section_m) else ctx.early_section_m,

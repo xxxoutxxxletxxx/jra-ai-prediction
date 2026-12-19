@@ -93,14 +93,23 @@ class PerformanceConfig:
     min_oof_races: int = 150
     young_age_max: int = 3
     layoff_days: int = 90
-    level: str = "formation"  # production prediction level (formation_bias / pace_bias: コースバイアス追加版)
+    level: str = "formation_bias"  # 既定で脚質・枠・騎手コース率を走破性能モデルに反映
+    distance_change_experiment: bool = False  # 非本番Walk-Forward実験のみ
 
 
 @dataclass
 class CourseBiasConfig:
     """コース別の脚質・枠順バイアス統計(as-of)。比率 = 実績 / 期待(1/頭数, 複勝は3/頭数)をベイズ縮約する。"""
     enabled: bool = True
+    number_rank_enabled: bool = False
     k_win: List[float] = field(default_factory=lambda: [30.0, 20.0, 12.0, 12.0, 10.0])  # 上位集計→細かい条件の事前強さ(期待勝数単位)
+    k_track_stage: float = 30.0        # 競馬場×馬場種別×開催週の事前強さ(期待勝数単位)
+    number_rank_half_life_days: float = 730.0          # 年次変化を追う時間減衰(2年半減期)
+    number_rank_season_bandwidth_months: float = 1.5   # 暦月を循環平滑化
+    number_rank_position_bandwidth: float = 0.18       # 頭数内の相対馬番位置を平滑化
+    number_rank_track_shrinkage: float = 30.0          # 競馬場プロファイルをゼロへ縮約
+    number_rank_course_shrinkage: float = 30.0         # 詳細コースを競馬場プロファイルへ縮約
+    number_rank_significance_z: float = 1.96           # 弱い位置差をゼロにする標準誤差倍率
     place_k_multiplier: float = 3.0     # 複勝は期待値が約3倍なので事前強さも比例させる
     k_dg: List[float] = field(default_factory=lambda: [30.0, 20.0, 12.0])
     k_joint: float = 15.0               # 脚質x枠グループの交互作用

@@ -152,6 +152,7 @@ def build_horse_entry(row):
         "bamei": row.get("Bamei", ""),
         "kisyu_code": row.get("KisyuCode", ""),
         "score": round(score, 4),
+        "place_probability": parse_float_or_none(row.get("predicted_place_probability")),
         "rank": ai_rank,
         "odds": odds,
         "popularity": popularity,

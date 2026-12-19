@@ -118,6 +118,7 @@ def load_race_data(
     db_path: Path = DEFAULT_DB,
     min_year: int = 2015,
     upcoming_from: Optional[pd.Timestamp] = None,
+    include_started_nonfinishers: bool = False,
 ) -> RaceData:
     """確定済みレース(headDataKubun=7)を読み込む。upcoming_from を渡すとその日以降の未確定出走表も読む。"""
     connection = sqlite3.connect(str(db_path))
@@ -137,6 +138,14 @@ def load_race_data(
 
     confirmed_races = ra_all[ra_all["headDataKubun"] == "7"].drop_duplicates("race_id", keep="last")
     confirmed_runs = se_all[(se_all["headDataKubun"] == "7") & (_num(se_all["KakuteiJyuni"]) > 0)]
+    if include_started_nonfinishers:
+        started_nonfinishers = se_all[
+            (se_all["headDataKubun"] == "7")
+            & (_num(se_all["KakuteiJyuni"]) == 0)
+            & (_num(se_all["IJyoCD"]) == 4)
+            & (_num(se_all["Umaban"]) > 0)
+        ]
+        confirmed_runs = pd.concat([confirmed_runs, started_nonfinishers], ignore_index=True)
     confirmed_runs = confirmed_runs.drop_duplicates(["race_id", "KettoNum"], keep="last")
 
     upcoming_races = upcoming_runs = None
@@ -261,6 +270,9 @@ def _build_runs(se: pd.DataFrame, races: pd.DataFrame, warnings: List[str]) -> p
     out["jockey_code"] = out["jockey_code"].where(~out["jockey_code"].isin(["", "00000", "nan"]), "")
     field = races.set_index("race_id")["field_size"]
     out["field_size"] = out["race_id"].map(field).to_numpy()
+    course_meta = races.set_index("race_id")[["surface", "distance_m"]]
+    out["surface"] = out["race_id"].map(course_meta["surface"]).to_numpy()
+    out["distance_m"] = out["race_id"].map(course_meta["distance_m"]).to_numpy(dtype=float)
 
     corners = out[["c1", "c2", "c3", "c4"]].to_numpy()
     valid = (corners >= 1) & (corners <= out["field_size"].to_numpy()[:, None])

@@ -19,7 +19,12 @@ import yaml
 from raceverse.dobon.build import build_features
 from raceverse.dobon.correction import apply_m5_b2
 from raceverse.review.live_features import build_live_review_outputs
-from src.ranker_production_predict import DB_PATH, predict, write_output
+from src.ranker_production_predict import (
+    DB_PATH,
+    predict,
+    production_ranker_features,
+    write_output,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "configs" / "dobon_correction.yaml"
@@ -139,8 +144,11 @@ def main() -> None:
         raise RuntimeError("The production Ranker returned no eligible races")
     if baseline["race_id"].nunique() == 0:
         raise RuntimeError("The production Ranker output has no race identifiers")
-    if not baseline["feature_count"].eq(115).all():
-        raise RuntimeError("Production output does not use the verified 115-feature Ranker")
+    expected_feature_count = len(production_ranker_features())
+    if not baseline["feature_count"].eq(expected_feature_count).all():
+        raise RuntimeError(
+            f"Production output does not use the verified {expected_feature_count}-feature Ranker"
+        )
 
     corrected = baseline.copy()
     feature_hash = None

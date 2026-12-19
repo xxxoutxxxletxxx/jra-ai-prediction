@@ -11,7 +11,7 @@ import pandas as pd
 
 @dataclass
 class RaceBias:
-    """レース単位のコースバイアス(すべて対数比率。0=平均。予測対象レースより前の確定結果だけから作る)。"""
+    """レース単位のコースバイアス。予測対象レースより前の確定結果だけから作る。"""
     style_win: np.ndarray        # [4] 逃げ/先行/差し/追込
     style_place: np.ndarray      # [4]
     style_n: np.ndarray          # [4] コース条件での集計出走数
@@ -24,6 +24,9 @@ class RaceBias:
     pstyle_win: np.ndarray       # [3,4] ペース(速/中/遅) x 脚質: 同コース脚質バイアスからの差分
     pstyle_place: np.ndarray     # [3,4]
     pdraw: np.ndarray            # [3,3] ペース x 枠グループ: 同コース枠バイアスからの差分
+    number_rank_profile: Optional[np.ndarray] = None  # [9] 相対馬番ごとの人気対比成績を平滑化した値
+    distance_change_win: Optional[np.ndarray] = None  # [3] 同距離/短縮/延長のコース別勝率比
+    distance_change_place: Optional[np.ndarray] = None  # [3] 同距離/短縮/延長のコース別複勝率比
     front_q: float = 0.30
     stalk_q: float = 0.70
     pace_edges: Optional[np.ndarray] = None
@@ -66,10 +69,13 @@ class RaceContext:
     warnings: List[str] = field(default_factory=list)
     horse_idx: Optional[np.ndarray] = None  # [N] データセット内の馬ID(Pace Impactの参照用)
     wakuban: Optional[np.ndarray] = None    # [N] 枠番(1-8)
+    field_size: Optional[int] = None        # 出走頭数(能力値欠損馬を除外したcontext.nとは別)
+    jockey_course_rates: Optional[np.ndarray] = None  # [N,3] 勝率・連対率・複勝率(過去コース実績)
     bias: Optional[RaceBias] = None         # コース別の脚質・枠順バイアス(未設定=特徴量は0)
     formation_shift: Optional[np.ndarray] = None  # [N] 回顧v3 Formation の位置のずれ(+は後方へ)。未設定=補正なし
     ability_extra: Optional[np.ndarray] = None    # [N,K] 目的別の能力値(週次Rankerが出す0-1スコア)。未設定=多能力の特徴量は0
     ability_extra_names: Tuple[str, ...] = ()     # ability_extra の列名(early/closing/apt/pace)
+    distance_change_group: Optional[np.ndarray] = None  # [N] 0=同距離, 1=短縮, 2=延長, -1=履歴なし/芝ダート替わり
 
     @property
     def n(self) -> int:

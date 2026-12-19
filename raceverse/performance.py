@@ -22,27 +22,41 @@ from raceverse.schemas import RaceContext
 GOING_ABILITY_FEATURES = [f"ability_c_x_going_{going}" for going in (2, 3, 4)]
 PERF_FEATURES = ["ability_c", "q_c", "slot_c", "q_x_pace", "closing_x_pace"] + GOING_ABILITY_FEATURES
 STYLE_DRAW_FEATURES = ["style_win_bias_c", "style_place_bias_c", "draw_win_bias_c", "draw_place_bias_c",
-                       "style_draw_interaction_c"]
+                       "style_draw_interaction_c", "number_rank_advantage_c"]
 PACE_BIAS_FEATURES = ["pace_style_win_bias_c", "pace_style_place_bias_c", "pace_draw_interaction_c"]
+DISTANCE_CHANGE_BIAS_FEATURES = ["course_distance_change_win_bias_c", "course_distance_change_place_bias_c"]
+JOCKEY_COURSE_FEATURES = ["jockey_course_win_c", "jockey_course_top2_c", "jockey_course_place_c"]
 PERF_FEATURES += STYLE_DRAW_FEATURES + PACE_BIAS_FEATURES
 # 目的別の能力値(週次Rankerの0-1スコア)。ペース適性だけは、その試行のペース偏差との交互作用も使う
 MULTI_ABILITY_NAMES = ("early", "closing", "apt", "pace")
 MULTI_ABILITY_FEATURES = [f"ability_{n}_c" for n in MULTI_ABILITY_NAMES] + ["ability_pace_x_pace"]
-PERF_FEATURES += MULTI_ABILITY_FEATURES
+PERF_FEATURES += MULTI_ABILITY_FEATURES + JOCKEY_COURSE_FEATURES
+PERF_FEATURES += DISTANCE_CHANGE_BIAS_FEATURES
 _I = {n: i for i, n in enumerate(PERF_FEATURES)}
 PERF_LEVELS: Dict[str, List[str]] = {
-    "base": ["ability_c"] + GOING_ABILITY_FEATURES,
-    "formation": ["ability_c", "q_c", "slot_c"] + GOING_ABILITY_FEATURES,
-    "pace": ["ability_c", "q_c", "slot_c", "q_x_pace", "closing_x_pace"] + GOING_ABILITY_FEATURES,
+    "base": ["ability_c"] + GOING_ABILITY_FEATURES + JOCKEY_COURSE_FEATURES,
+    "formation": ["ability_c", "q_c", "slot_c"] + GOING_ABILITY_FEATURES + JOCKEY_COURSE_FEATURES,
+    "pace": ["ability_c", "q_c", "slot_c", "q_x_pace", "closing_x_pace"] + GOING_ABILITY_FEATURES + JOCKEY_COURSE_FEATURES,
+    "pace_distance_change": (
+        ["ability_c", "q_c", "slot_c", "q_x_pace", "closing_x_pace"]
+        + GOING_ABILITY_FEATURES + JOCKEY_COURSE_FEATURES + DISTANCE_CHANGE_BIAS_FEATURES
+    ),
     # コース別の脚質・枠順バイアスを加えた版(目的変数・既存特徴量は同じ)
-    "formation_bias": ["ability_c", "q_c", "slot_c"] + STYLE_DRAW_FEATURES + GOING_ABILITY_FEATURES,
-    "pace_bias": ["ability_c", "q_c", "slot_c", "q_x_pace", "closing_x_pace"] + STYLE_DRAW_FEATURES + PACE_BIAS_FEATURES + GOING_ABILITY_FEATURES,
+    "formation_bias": ["ability_c", "q_c", "slot_c"] + STYLE_DRAW_FEATURES + GOING_ABILITY_FEATURES + JOCKEY_COURSE_FEATURES,
+    "formation_bias_distance_change": (
+        ["ability_c", "q_c", "slot_c"] + STYLE_DRAW_FEATURES + GOING_ABILITY_FEATURES
+        + JOCKEY_COURSE_FEATURES + DISTANCE_CHANGE_BIAS_FEATURES
+    ),
+    "pace_bias": ["ability_c", "q_c", "slot_c", "q_x_pace", "closing_x_pace"] + STYLE_DRAW_FEATURES + PACE_BIAS_FEATURES + GOING_ABILITY_FEATURES + JOCKEY_COURSE_FEATURES,
     # 総合能力に加えて目的別能力(序盤・上がり・距離馬場適性・ペース適性)を使う版
-    "formation_multi": ["ability_c", "q_c", "slot_c"] + MULTI_ABILITY_FEATURES[:4] + GOING_ABILITY_FEATURES,
-    "pace_multi": ["ability_c", "q_c", "slot_c", "q_x_pace", "closing_x_pace"] + MULTI_ABILITY_FEATURES + GOING_ABILITY_FEATURES,
+    "formation_multi": ["ability_c", "q_c", "slot_c"] + MULTI_ABILITY_FEATURES[:4] + GOING_ABILITY_FEATURES + JOCKEY_COURSE_FEATURES,
+    "pace_multi": ["ability_c", "q_c", "slot_c", "q_x_pace", "closing_x_pace"] + MULTI_ABILITY_FEATURES + GOING_ABILITY_FEATURES + JOCKEY_COURSE_FEATURES,
 }
-PACE_DEPENDENT_LEVELS = ("pace", "pace_bias", "pace_multi")
-PACELESS_FALLBACK = {"pace": "formation", "pace_bias": "formation_bias", "pace_multi": "formation_multi"}
+PACE_DEPENDENT_LEVELS = ("pace", "pace_bias", "pace_multi", "pace_distance_change")
+PACELESS_FALLBACK = {
+    "pace": "formation", "pace_bias": "formation_bias", "pace_multi": "formation_multi",
+    "pace_distance_change": "formation_bias_distance_change",
+}
 
 
 def _center(values: np.ndarray) -> np.ndarray:
@@ -61,6 +75,11 @@ def static_runner_features(ctx: RaceContext) -> Dict[str, np.ndarray]:
         "ability_c": _center(ability),
         "closing_c": _center(closing),
     }
+    if ctx.jockey_course_rates is not None:
+        rates = np.clip(np.asarray(ctx.jockey_course_rates, dtype=float), 1e-5, 1 - 1e-5)
+        logits = np.log(rates / (1.0 - rates))
+        for i, name in enumerate(JOCKEY_COURSE_FEATURES):
+            out[name] = _center(logits[:, i])
     if ctx.ability_extra is not None:
         for k, name in enumerate(ctx.ability_extra_names):
             if name not in MULTI_ABILITY_NAMES:
@@ -83,6 +102,9 @@ def perf_features(ctx: RaceContext, q_adj: np.ndarray, slot: np.ndarray, pace: n
     out[:, :, _I["slot_c"]] = _center(slot.astype(float))
     out[:, :, _I["q_x_pace"]] = q_c * pace[:, None]
     out[:, :, _I["closing_x_pace"]] = static["closing_c"][None, :] * pace[:, None]
+    for name in JOCKEY_COURSE_FEATURES:
+        if name in static:
+            out[:, :, _I[name]] = static[name][None, :]
     for name in MULTI_ABILITY_NAMES:
         if f"ability_{name}_c" in static:
             out[:, :, _I[f"ability_{name}_c"]] = static[f"ability_{name}_c"][None, :]
@@ -92,7 +114,10 @@ def perf_features(ctx: RaceContext, q_adj: np.ndarray, slot: np.ndarray, pace: n
         out[:, :, _I[f"ability_c_x_going_{ctx.going}"]] = static["ability_c"][None, :]
     if ctx.bias is not None:
         wakuban = ctx.wakuban if ctx.wakuban is not None else derive_wakuban(ctx.umaban)
-        for name, value in bias_feature_block(ctx.bias, wakuban, q_adj, pace).items():
+        field_size = ctx.field_size or (int(np.max(ctx.umaban)) if len(ctx.umaban) else 0)
+        for name, value in bias_feature_block(
+            ctx.bias, wakuban, q_adj, pace, ctx.umaban, field_size, ctx.distance_change_group
+        ).items():
             out[:, :, _I[name]] = _center(value)  # 既存仕様どおりレース内で中心化
     return out
 

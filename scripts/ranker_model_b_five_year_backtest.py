@@ -27,7 +27,7 @@ from raceverse.v3.live import (
     build_live_v3_features,
 )
 from src import ranker_walk_forward_backtest as wf
-from src.backtest import build_v1_features, race_id, valid_result, load_data
+from src.backtest import build_v1_features, integer, race_id, text, valid_result, load_data
 from src.ranker_production_predict import (
     DB_PATH,
     HISTORY_START_YEAR,
@@ -74,16 +74,24 @@ def place_payout_map() -> dict[tuple[str, int], float]:
     return values
 
 
-def historical_base_frame(end: pd.Timestamp) -> pd.DataFrame:
+def is_recoverable_nonfinisher(row: dict) -> bool:
+    return (
+        text(row.get("headDataKubun")) == "7"
+        and integer(row.get("KakuteiJyuni")) == 0
+        and text(row.get("IJyoCD")) == "4"
+    )
+
+
+def historical_base_frame(end: pd.Timestamp, include_nonfinishers: bool = False) -> pd.DataFrame:
     data, _, _ = load_data(DB_PATH, min_year=HISTORY_START_YEAR)
     data = [
         row
         for row in data
         if str(row.get("idJyoCD", "")).zfill(2) in JRA_CODES
         and row["date"] < end.date()
-        and valid_result(row)
+        and (valid_result(row) or (include_nonfinishers and is_recoverable_nonfinisher(row)))
     ]
-    rows = build_v1_features(data, include_unfinished=True)
+    rows = build_v1_features(data, include_unfinished=include_nonfinishers)
     frame = pd.DataFrame(rows)
     if frame.empty:
         raise RuntimeError("Historical Ranker feature frame is empty")
@@ -92,12 +100,16 @@ def historical_base_frame(end: pd.Timestamp) -> pd.DataFrame:
     frame["horse_id"] = frame["horse_id"].astype(str)
     class_by_race = {race_id(row): _class_label_for_race(row) for row in data}
     frame["race_class_label"] = frame["race_id"].map(class_by_race)
+    actual_rank = pd.to_numeric(frame["actual_rank"], errors="coerce")
+    eligible_rank = actual_rank.gt(0)
+    if include_nonfinishers:
+        eligible_rank |= actual_rank.eq(0) & frame["IJyoCD"].astype(str).eq("4")
     frame = frame[
         frame["idJyoCD"].astype(str).str.zfill(2).isin(JRA_CODES)
         & ~frame["surface"].astype(str).str.contains("障", na=False)
         & frame["race_class_label"].isin(PREDICTION_CLASSES)
         & (frame.apply(_race_first_prize, axis=1) > 8_000_000)
-        & (pd.to_numeric(frame["actual_rank"], errors="coerce") > 0)
+        & eligible_rank
         & (pd.to_numeric(frame["odds"], errors="coerce") > 0)
         & (frame["headDataKubun"].astype(str) == "7")
     ].copy()
@@ -106,8 +118,8 @@ def historical_base_frame(end: pd.Timestamp) -> pd.DataFrame:
     return frame.reset_index(drop=True)
 
 
-def historical_review_outputs(end: pd.Timestamp):
-    data = load_review_data(DB_PATH, min_year=2015)
+def historical_review_outputs(end: pd.Timestamp, include_nonfinishers: bool = False):
+    data = load_review_data(DB_PATH, min_year=2015, include_started_nonfinishers=include_nonfinishers)
     dates = pd.to_datetime(data.races["date"])
     keep = (dates < end).to_numpy()
     races = data.races.loc[keep].copy()
@@ -118,14 +130,33 @@ def historical_review_outputs(end: pd.Timestamp):
     return build_review(clipped, DEFAULT_FIRST_FIGURE_MONTH)
 
 
-def attach_production_features(frame: pd.DataFrame, outputs, prediction_start: pd.Timestamp) -> pd.DataFrame:
+def attach_production_features(
+    frame: pd.DataFrame,
+    outputs,
+    prediction_start: pd.Timestamp,
+    extra_v3_columns: list[str] | None = None,
+) -> pd.DataFrame:
+    from raceverse.v3.external import (
+        LOCAL_GRADE_SHADOW_COLUMNS,
+        NON_JRA_DIRT_GRADE_SHADOW_COLUMNS,
+    )
+
     review = pre_race_features_from_outputs(outputs, list(PRODUCTION_COLUMNS))
     review["race_id"] = review["race_id"].astype(str)
     review["horse_id"] = review["horse_id"].astype(str)
     empty = frame.iloc[:0].copy()
     frame, _, _ = wf_attach_review(frame, empty, review)
 
-    v3 = build_live_v3_features(outputs, prediction_start, DB_PATH)
+    extra_columns = set(extra_v3_columns or ())
+    v3 = build_live_v3_features(
+        outputs,
+        prediction_start,
+        DB_PATH,
+        include_local_grade_shadow=bool(extra_columns.intersection(LOCAL_GRADE_SHADOW_COLUMNS)),
+        include_non_jra_dirt_grade_shadow=bool(
+            extra_columns.intersection(NON_JRA_DIRT_GRADE_SHADOW_COLUMNS)
+        ),
+    )
     v3["race_id"] = v3["race_id"].astype(str)
     v3["horse_id"] = v3["horse_id"].astype(str)
     frame, _, _ = attach_v3_features(
@@ -133,7 +164,7 @@ def attach_production_features(frame: pd.DataFrame, outputs, prediction_start: p
         frame.iloc[:0].copy(),
         v3,
         None,
-        list(GOING_COLUMNS) + list(EXTERNAL_COLUMNS),
+        list(GOING_COLUMNS) + list(EXTERNAL_COLUMNS) + list(extra_v3_columns or ()),
     )
     return frame
 

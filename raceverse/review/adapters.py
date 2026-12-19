@@ -66,10 +66,20 @@ def _corner_table(ra: pd.DataFrame) -> pd.DataFrame:
     return pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=["race_id", "corner", "text"])
 
 
-def load_review_data(db_path: Path = DEFAULT_DB, min_year: int = 2015, upcoming_from: Optional[pd.Timestamp] = None) -> ReviewData:
+def load_review_data(
+    db_path: Path = DEFAULT_DB,
+    min_year: int = 2015,
+    upcoming_from: Optional[pd.Timestamp] = None,
+    include_started_nonfinishers: bool = False,
+) -> ReviewData:
     """upcoming_from を渡すと、その日以降の未確定の出走表(結果なし)も読む。結果のない走は時計指数がNaNになるだけで、
     事前特徴(過去走由来)は確定済みレースと同じコードで作られる。"""
-    base = load_race_data(db_path=db_path, min_year=min_year, upcoming_from=upcoming_from)
+    base = load_race_data(
+        db_path=db_path,
+        min_year=min_year,
+        upcoming_from=upcoming_from,
+        include_started_nonfinishers=include_started_nonfinishers,
+    )
     ra = _read_ro(Path(db_path), "NL_RA_RACE", RA_EXTRA, min_year, upcoming_from)
     ra["race_id"] = make_race_id(ra)
     ra = _latest_record(ra, ["race_id"])

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Production prediction: Model B (2勝クラス以上のみで学習・校正した115特徴量のRanker)。
+"""Production prediction: Model B plus non-JRA dirt graded-race form.
 
 予想対象は2勝クラス以上の平地(2勝・3勝・オープン・リステッド・G1〜G3)。1勝クラス・未勝利・新馬・障害は
-学習・校正・予想のすべてから除く(過去走の特徴量の計算には含める)。特徴量は検証済みの
-`scripts/raceverse_v3_exclude_class_retrain.py --exclude class1`(115特徴量)と同じ組み立てで、`--baseline-74` は従来の74特徴量(予備)。
+学習・校正・予想のすべてから除く(過去走の特徴量の計算には含める)。従来の検証済みModel B 115特徴量に、
+JRAダートG1〜G3のみ有効な地方・海外ダート重賞の既往特徴量を加える(計118列)。`--baseline-74` は従来の74特徴量(予備)。
 """
 
 from __future__ import annotations
@@ -45,6 +45,8 @@ MODEL_B_EXCLUDED_FEATURES = {
 }
 MODEL_B_FEATURE_COUNT = 115
 MODEL_B_MODE = "production_as_of_model_b"
+DIRT_GRADE_MODEL_NAME = "Production Model B + non-JRA dirt grade"
+DIRT_GRADE_MODEL_MODE = MODEL_B_MODE + "+non_jra_dirt_grade"
 LOGGER = logging.getLogger(__name__)
 ATTENTION_FEATURES = (
     "rv_early_position_ability",
@@ -151,6 +153,18 @@ def model_b_features() -> list[str]:
     if len(selected) != MODEL_B_FEATURE_COUNT or len(set(selected)) != MODEL_B_FEATURE_COUNT:
         raise RuntimeError(f"モデルBの特徴量が{MODEL_B_FEATURE_COUNT}個の一意な列ではありません: {len(selected)}")
     return selected
+
+
+def production_ranker_features() -> list[str]:
+    """Model B features plus non-JRA dirt-grade form for JRA dirt G1-G3."""
+    from raceverse.v3.external import NON_JRA_DIRT_GRADE_SHADOW_COLUMNS
+
+    features = model_b_features() + list(NON_JRA_DIRT_GRADE_SHADOW_COLUMNS)
+    if len(features) != MODEL_B_FEATURE_COUNT + len(NON_JRA_DIRT_GRADE_SHADOW_COLUMNS):
+        raise RuntimeError("Production Ranker feature count is inconsistent")
+    if len(features) != len(set(features)):
+        raise RuntimeError("Production Ranker features contain duplicate columns")
+    return features
 
 
 def _load_grade_model_features(config_path: Path) -> dict[str, tuple[str, list[str]]]:
@@ -273,23 +287,44 @@ def _finalize(
     return upcoming
 
 
+def _attach_dobon(training: pd.DataFrame, upcoming: pd.DataFrame, prediction_start: pd.Timestamp, groups: tuple,
+                  figures: pd.DataFrame | None) -> tuple[pd.DataFrame, pd.DataFrame, list[str]]:
+    """A/Bテスト用: ドボン特徴(`raceverse.dobon`)のグループを学習行・予想行へ結合する。出馬表の行は結果なしで特徴を作る。"""
+    from raceverse.dobon.build import build_features
+    from raceverse.dobon.groups import group_features
+
+    columns = group_features(groups)
+    extra = build_features(DB_PATH, upcoming_from=prediction_start, figures=figures)[["race_id", "horse_id"] + columns]
+    keys = ["race_id", "horse_id"]
+    extra["race_id"], extra["horse_id"] = extra["race_id"].astype(str), extra["horse_id"].astype(str)
+    merged_training = training.merge(extra, on=keys, how="left", validate="one_to_one")
+    merged_upcoming = upcoming.merge(extra, on=keys, how="left", validate="one_to_one")
+    if len(merged_upcoming) and merged_upcoming[columns].isna().all(axis=1).all():
+        raise RuntimeError("ドボン特徴が予想行に1行も結合できません(race_id/horse_idの形式か、出馬表の読み込みを確認してください)")
+    return merged_training, merged_upcoming, columns
+
+
 def predict_scenarios(
     prediction_start: pd.Timestamp,
     days: int = 2,
     scenarios: tuple = (None,),
     baseline_74: bool = False,
+    dobon_groups: tuple = (),
     grade_model_config: Path | None = None,
 ) -> dict:
     """シナリオ -> 予想。scenario は None(レースごとの公表済みの馬場。無効なら良) または 1良 2稍重 3重 4不良。
 
     4シナリオは同じ学習データ・同じモデル仕様で、馬場適性の特徴だけを想定馬場に差し替えて独立に予測する(結果は混ぜない)。
+    dobon_groups: 追加するドボン特徴のグループ(既定は空=本番モデルBのまま。`raceverse.dobon.groups.FEATURE_GROUPS` のキー)。
     """
     training, upcoming = _prepare_frame(prediction_start, days)
     if upcoming.empty:
         LOGGER.warning("指定期間に未確定の対象レースがありません")
         return {scenario: upcoming for scenario in scenarios}
-    if grade_model_config is not None and baseline_74:
-        raise ValueError("Grade-specific models cannot be combined with baseline-74")
+    if baseline_74 and dobon_groups:
+        raise ValueError("--baseline-74 と --dobon-groups は同時に使えません")
+    if grade_model_config is not None and (baseline_74 or dobon_groups):
+        raise ValueError("Grade-specific models cannot be combined with baseline-74 or dobon features")
     if baseline_74:
         features = list(RANKER_MARGIN_CORRECTION_FEATURES)
         frames = {scenario: (training, upcoming) for scenario in scenarios}
@@ -300,18 +335,44 @@ def predict_scenarios(
             build_live_review_features,
             build_live_review_outputs,
         )
-        from raceverse.v3.live import EXTERNAL_COLUMNS, GOING_COLUMNS, attach_v3_features, build_live_v3_features
+        from raceverse.v3.external import NON_JRA_DIRT_GRADE_SHADOW_COLUMNS
+        from raceverse.v3.live import (
+            EXTERNAL_COLUMNS,
+            GOING_COLUMNS,
+            attach_v3_features,
+            build_live_v3_features,
+            gate_non_jra_dirt_grade_features,
+        )
 
-        features = model_b_features()
+        features = production_ranker_features()
         outputs = build_live_review_outputs(prediction_start, DB_PATH)
         review = build_live_review_features(prediction_start, DB_PATH, outputs=outputs)
         base_training, base_upcoming, _ = attach_review_features(training, upcoming, review, PRODUCTION_COLUMNS)
-        v3 = build_live_v3_features(outputs, prediction_start, DB_PATH)
+        if dobon_groups:
+            base_training, base_upcoming, extra_columns = _attach_dobon(
+                base_training, base_upcoming, prediction_start, tuple(dobon_groups),
+                outputs.horse_features[["race_id", "horse_id", "absolute_speed_figure"]],
+            )
+            features = features + extra_columns
+        v3 = build_live_v3_features(
+            outputs,
+            prediction_start,
+            DB_PATH,
+            include_non_jra_dirt_grade_shadow=True,
+        )
         frames = {}
         for scenario in scenarios:
             scenario_training, scenario_upcoming, _ = attach_v3_features(
-                base_training, base_upcoming, v3, scenario, list(GOING_COLUMNS) + list(EXTERNAL_COLUMNS)
+                base_training,
+                base_upcoming,
+                v3,
+                scenario,
+                list(GOING_COLUMNS)
+                + list(EXTERNAL_COLUMNS)
+                + list(NON_JRA_DIRT_GRADE_SHADOW_COLUMNS),
             )
+            scenario_training = gate_non_jra_dirt_grade_features(scenario_training)
+            scenario_upcoming = gate_non_jra_dirt_grade_features(scenario_upcoming)
             frames[scenario] = (scenario_training, scenario_upcoming)
 
     grade_model_features = (
@@ -328,12 +389,13 @@ def predict_scenarios(
                 features,
                 prediction_start,
                 CALIBRATION_MONTHS,
-                "production_as_of" if baseline_74 else MODEL_B_MODE,
+                "production_as_of" if baseline_74 else DIRT_GRADE_MODEL_MODE + ("+dobon:" + ",".join(dobon_groups) if dobon_groups else ""),
             )
             results[scenario] = _finalize(
                 predictions,
                 metadata,
                 features,
+                selected_model="Production Model B" if baseline_74 else DIRT_GRADE_MODEL_NAME,
                 attention_training=None if baseline_74 else scenario_training,
             )
             continue
@@ -342,22 +404,32 @@ def predict_scenarios(
             raise RuntimeError("Grade-specific routing requires official SQLite race_class_label values")
         grouped_predictions = []
         override_grades = set(grade_model_features)
+        dirt_graded = (
+            scenario_upcoming["surface"].astype(str).str.lower().str.contains("dirt|ダート", regex=True)
+            & scenario_upcoming["race_class_label"].astype(str).str.lower().isin({"g1", "g2", "g3"})
+        )
         default_upcoming = scenario_upcoming[
             ~scenario_upcoming["race_class_label"].astype(str).isin(override_grades)
+            | dirt_graded
         ]
         model_groups = []
         if not default_upcoming.empty:
             model_groups.append(("Production Model B", features, default_upcoming, None))
         for grade, (selected_model, grade_features) in grade_model_features.items():
             grade_upcoming = scenario_upcoming[
-                scenario_upcoming["race_class_label"].astype(str) == grade
+                (scenario_upcoming["race_class_label"].astype(str) == grade)
+                & ~dirt_graded
             ]
             if not grade_upcoming.empty:
                 model_groups.append((selected_model, grade_features, grade_upcoming, selected_model))
 
         for selected_model, grade_features, grade_upcoming, configured in model_groups:
             _validate_features(scenario_training, grade_upcoming, grade_features)
-            mode = MODEL_B_MODE + (f"+ablation:{selected_model}" if configured else "")
+            mode = (
+                DIRT_GRADE_MODEL_MODE
+                if configured is None
+                else MODEL_B_MODE + f"+ablation:{selected_model}"
+            )
             predictions, metadata = forecast_ranker(
                 scenario_training,
                 grade_upcoming,
@@ -374,7 +446,7 @@ def predict_scenarios(
                     predictions,
                     metadata,
                     grade_features,
-                    selected_model,
+                    DIRT_GRADE_MODEL_NAME if configured is None else selected_model,
                     attention_training=scenario_training,
                 )
             )
@@ -384,8 +456,8 @@ def predict_scenarios(
     return results
 
 
-def predict(prediction_start: pd.Timestamp, days: int = 2, baseline_74: bool = False) -> pd.DataFrame:
-    return predict_scenarios(prediction_start, days, (None,), baseline_74)[None]
+def predict(prediction_start: pd.Timestamp, days: int = 2, baseline_74: bool = False, dobon_groups: tuple = ()) -> pd.DataFrame:
+    return predict_scenarios(prediction_start, days, (None,), baseline_74, dobon_groups)[None]
 
 
 def write_output(predictions: pd.DataFrame, filename: str = "predictions.csv") -> None:
@@ -396,8 +468,8 @@ def write_output(predictions: pd.DataFrame, filename: str = "predictions.csv") -
         "expected_value", "bet_decision", "bet_reason_code", "bet_reason",
         "ranker_score", "model_train_end_date", "evaluation_mode",
         "calibration_temperature", "feature_count", "selected_model",
-        "attention_flag", "attention_signal_count",
         "model_train_start_date", "model_sha256", "race_class_label",
+        "attention_flag", "attention_signal_count",
     ]
     with (OUTPUT_DIR / filename).open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=columns)
@@ -435,9 +507,9 @@ def write_output(predictions: pd.DataFrame, filename: str = "predictions.csv") -
                 "selected_model": str(row.get("selected_model", "Production Model B")),
                 "model_train_start_date": str(row.get("model_train_start_date", "")),
                 "model_sha256": str(row.get("model_sha256", "")),
+                "race_class_label": str(row.get("race_class_label", "")),
                 "attention_flag": str(bool(row.get("attention_flag", False))).lower(),
                 "attention_signal_count": int(row.get("attention_signal_count", 0)),
-                "race_class_label": str(row.get("race_class_label", "")),
             })
     LOGGER.info("予想出力: %s (%d頭、%dレース)", OUTPUT_DIR / filename, len(predictions), predictions["race_id"].nunique())
 
@@ -461,6 +533,11 @@ def main() -> None:
         help="予備: 従来の74特徴量で予測する(回顧・馬場適性の特徴を使わない。モデルBの特徴量構築が失敗したときの切り分け用。学習・予想は同じく2勝クラス以上)",
     )
     parser.add_argument(
+        "--dobon-groups", default="",
+        help="A/Bテスト用: モデルBの115特徴量に追加するドボン特徴のグループ(カンマ区切り or all。既定は追加なし=本番のまま)。"
+             "geldw/biasd は当日の馬体重・先行レース結果が必要で、前日までの週次予想では欠損になる",
+    )
+    parser.add_argument(
         "--grade-model-config", type=Path, default=None,
         help="任意: GradeCDからG1/G3モデルを切り替える設定。未指定時は現行Production Model Bのまま",
     )
@@ -471,6 +548,12 @@ def main() -> None:
     args = parser.parse_args()
     if args.days < 1:
         raise SystemExit("--days must be at least 1")
+    from raceverse.dobon.groups import FEATURE_GROUPS
+
+    dobon_groups = tuple(FEATURE_GROUPS) if args.dobon_groups == "all" else tuple(g for g in args.dobon_groups.split(",") if g)
+    unknown = [g for g in dobon_groups if g not in FEATURE_GROUPS]
+    if unknown:
+        raise SystemExit(f"--dobon-groups に未知のグループがあります: {unknown} (選択肢: {', '.join(FEATURE_GROUPS)}, all)")
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     prediction_start = pd.Timestamp(args.start_date)
     if args.going_scenario == "all":
@@ -480,7 +563,7 @@ def main() -> None:
     else:
         scenarios = (int(args.going_scenario),)
     results = predict_scenarios(
-        prediction_start, args.days, scenarios, args.baseline_74,
+        prediction_start, args.days, scenarios, args.baseline_74, dobon_groups,
         args.grade_model_config,
     )
     for scenario, frame in results.items():

@@ -20,7 +20,11 @@ import pandas as pd
 from raceverse.config import DEFAULT_DB
 from raceverse.v3.build import DEFAULT_OUT, build_from_frames
 from raceverse.v3.data import load_track_cd
-from raceverse.v3.external import add_time_z, load_external_runs
+from raceverse.v3.external import (
+    NON_JRA_DIRT_GRADE_SHADOW_COLUMNS,
+    add_time_z,
+    load_external_runs,
+)
 from raceverse.v3.going import select_scenario
 
 LOGGER = logging.getLogger(__name__)
@@ -69,12 +73,23 @@ def review_tables_from_outputs(outputs) -> tuple[pd.DataFrame, pd.DataFrame, pd.
     return tables[0], tables[1], tables[2]
 
 
-def build_live_v3_features(outputs, prediction_start: pd.Timestamp, db_path: Path = DEFAULT_DB, cache_dir: Path = DEFAULT_OUT) -> pd.DataFrame:
+def build_live_v3_features(outputs, prediction_start: pd.Timestamp, db_path: Path = DEFAULT_DB,
+                           cache_dir: Path = DEFAULT_OUT, include_local_grade_shadow: bool = False,
+                           include_non_jra_dirt_grade_shadow: bool = False) -> pd.DataFrame:
     """outputs: `raceverse.review.pipeline.build_review` の出力(出馬表つき)。戻り値は race_id, horse_id と全 v3 列(馬場は4シナリオ分)。"""
     ext = add_time_z(load_external_runs(Path(db_path)))
     refit_from = position_refit_start(pd.Timestamp(prediction_start))
     horse, race, profile = review_tables_from_outputs(outputs)
-    parts = build_from_frames(horse, race, profile, load_track_cd(Path(db_path)), ext, position_from=refit_from)
+    parts = build_from_frames(
+        horse,
+        race,
+        profile,
+        load_track_cd(Path(db_path)),
+        ext,
+        position_from=refit_from,
+        include_local_grade_shadow=include_local_grade_shadow,
+        include_non_jra_dirt_grade_shadow=include_non_jra_dirt_grade_shadow,
+    )
     runs = parts["runs"]
     position = parts["position"]
     dates = runs[["race_id", "horse_id", "date"]]
@@ -91,6 +106,36 @@ def build_live_v3_features(outputs, prediction_start: pd.Timestamp, db_path: Pat
         .merge(position, on=["race_id", "horse_id"], how="left").merge(parts["furlong"], on=["race_id", "horse_id"], how="left")
     going_actual = outputs.race_features[["race_id", "going"]].rename(columns={"going": "going_actual"})
     return frame.merge(going_actual, on="race_id", how="left")
+
+
+def gate_non_jra_dirt_grade_features(frame: pd.DataFrame) -> pd.DataFrame:
+    """Keep non-JRA graded-dirt form active only for JRA dirt G1-G3 target rows."""
+    required = {"surface", "race_class_label", *NON_JRA_DIRT_GRADE_SHADOW_COLUMNS}
+    missing = required - set(frame.columns)
+    if missing:
+        raise RuntimeError(f"Ranker dirt-grade inputs missing columns: {sorted(missing)}")
+
+    dirt = frame["surface"].astype(str).str.lower().str.contains("dirt|ダート", regex=True)
+    graded = frame["race_class_label"].astype(str).str.lower().isin({"g1", "g2", "g3"})
+    active = dirt & graded
+    result = frame.copy()
+    result[NON_JRA_DIRT_GRADE_SHADOW_COLUMNS] = result[
+        NON_JRA_DIRT_GRADE_SHADOW_COLUMNS
+    ].apply(pd.to_numeric, errors="raise")
+    missing_active = result.loc[active, NON_JRA_DIRT_GRADE_SHADOW_COLUMNS].isna()
+    if missing_active.any().any():
+        missing_rows = int(missing_active.any(axis=1).sum())
+        missing_columns = missing_active.any(axis=0)
+        LOGGER.warning(
+            "Missing non-JRA graded-dirt features on %d active rows; treating absent history as zero: %s",
+            missing_rows,
+            missing_columns[missing_columns].index.tolist(),
+        )
+        result.loc[active, NON_JRA_DIRT_GRADE_SHADOW_COLUMNS] = (
+            result.loc[active, NON_JRA_DIRT_GRADE_SHADOW_COLUMNS].fillna(0.0)
+        )
+    result.loc[~active, NON_JRA_DIRT_GRADE_SHADOW_COLUMNS] = 0.0
+    return result
 
 
 def select_scenario_columns(frame: pd.DataFrame, scenario) -> pd.DataFrame:

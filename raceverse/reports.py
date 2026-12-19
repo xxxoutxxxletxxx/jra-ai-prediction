@@ -52,6 +52,14 @@ def result_to_json(result: SimulationResult, horse_names: Optional[Dict[str, str
         if calibrated is not None:
             entry["win_probability_calibrated"] = _clean(calibrated.iloc[i])
             entry["p_cal"] = _clean(calibrated.iloc[i])
+        if "jockey_course_win_rate" in row:
+            entry["jockey_course_rates"] = {
+                "win": _clean(row["jockey_course_win_rate"]),
+                "top2": _clean(row["jockey_course_top2_rate"]),
+                "place": _clean(row["jockey_course_place_rate"]),
+            }
+        if "number_rank_advantage" in row:
+            entry["number_rank_advantage"] = _clean(row["number_rank_advantage"])
         if "mean_horse_time_sec" in row:
             entry["mean_horse_time_sec"] = _clean(row["mean_horse_time_sec"])
             entry["horse_time_p10_p90_sec"] = [_clean(row["horse_time_p10_sec"]), _clean(row["horse_time_p90_sec"])]
@@ -66,6 +74,8 @@ def race_markdown(result: SimulationResult, horse_names: Optional[Dict[str, str]
     r = result.race
     lines = [f"# RACEVERSE {r['race_id']}", ""]
     lines.append(f"- 試行回数 {r['simulations']:,} / seed {r['seed']} / 走破性能レベル {r['perf_level']} / モデル基準日 {r['model_as_of']}")
+    if r.get("number_rank_profile_enabled") is False:
+        lines.append("- 人気対比の馬番プロファイル: 無効")
     if r.get("predicted_early_split_mean_sec") is not None:
         lo, hi = r["predicted_early_split_p10_p90_sec"]
         lines.append(f"- 前半{int(r['early_section_m'])}m予測 {r['predicted_early_split_mean_sec']:.1f}秒 "
@@ -79,9 +89,24 @@ def race_markdown(result: SimulationResult, horse_names: Optional[Dict[str, str]
         lines.append(f"- 馬場参照: {src['counts']} (有効標本 {src['effective_sample_size']:.1f}, 優先窓 {src['fallback_level']})")
     else:
         lines.append("- 決着時計: unavailable")
+    rank_profile = r.get("number_rank_profile")
+    if rank_profile:
+        values = np.asarray(rank_profile["popularity_rank_advantage"], dtype=float)
+        positions = np.asarray(rank_profile["relative_position"], dtype=float)
+        advantages = []
+        if np.max(values) > 0:
+            i = int(np.argmax(values))
+            advantages.append(f"有利ピーク {positions[i]:.0%}位置(+{values[i]:.3f})")
+        if np.min(values) < 0:
+            i = int(np.argmin(values))
+            advantages.append(f"不利ピーク {positions[i]:.0%}位置({values[i]:.3f})")
+        if not advantages:
+            advantages.append("明確な位置差なし")
+        lines.append("- 人気対比の馬番曲線(馬番1→大きい番号): " + " / ".join(advantages))
     for w in r.get("warnings", []):
         lines.append(f"- 警告: {w}")
-    lines += ["", "| 馬番 | 馬 | 能力指標 | 勝率(生) | 勝率(校正) | 複勝率 | 逃げ確率 | 平均序盤位置 | 予測時計 | 既存AI勝率 |", "|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    lines += ["", "| 馬番 | 馬 | 能力指標 | 勝率(生) | 勝率(校正) | 複勝率 | 人気対比の馬番傾向 | 騎手コース勝率 | 騎手コース連対率 | 騎手コース複勝率 | 逃げ確率 | 平均序盤位置 | 予測時計 | 既存AI勝率 |",
+              "|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
     horses = result.horses.reset_index(drop=True)
     for i, row in horses.sort_values("win_probability", ascending=False).iterrows():
         name = (horse_names or {}).get(row["horse_id"], row["horse_id"])
@@ -89,9 +114,18 @@ def race_markdown(result: SimulationResult, horse_names: Optional[Dict[str, str]
         rk = f"{ranker_probability[row['horse_id']] * 100:.1f}%" if ranker_probability and row["horse_id"] in ranker_probability else "-"
         t = f"{row['mean_horse_time_sec']:.1f}" if "mean_horse_time_sec" in row else "-"
         place = f"{row['place_probability'] * 100:.1f}%" if np.isfinite(row["place_probability"]) else "-"
+        course_rates = [
+            f"{row[key] * 100:.1f}%" if key in row and np.isfinite(row[key]) else "-"
+            for key in ("jockey_course_win_rate", "jockey_course_top2_rate", "jockey_course_place_rate")
+        ]
+        number_rank_advantage = (
+            f"{row['number_rank_advantage']:+.3f}" if "number_rank_advantage" in row else "-"
+        )
         lines.append(f"| {int(row['umaban'])} | {name} | {row['ability_score']:.2f} | {row['win_probability'] * 100:.1f}% | {cal} | "
-                     f"{place} | {row['lead_probability'] * 100:.1f}% | {row['mean_early_position']:.2f} | {t} | {rk} |")
-    lines += ["", "注: 勝率(校正)は直前の実績に基づく温度校正後。能力指標は既存Rankerのraw score。10,000回の試行が確率の正確さを保証するわけではない。"]
+                     f"{place} | {number_rank_advantage} | {' | '.join(course_rates)} | {row['lead_probability'] * 100:.1f}% | "
+                     f"{row['mean_early_position']:.2f} | {t} | {rk} |")
+    lines += ["", "注: 馬番傾向は過去の人気順位−着順を(頭数−1)で正規化した、相対馬番別の平滑化実績。プラスは人気より好走、マイナスは人気より凡走。"
+              "勝率(校正)は直前の実績に基づく温度校正後。能力指標は既存Rankerのraw score。10,000回の試行が確率の正確さを保証するわけではない。"]
     return "\n".join(lines) + "\n"
 
 

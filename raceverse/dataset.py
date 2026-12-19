@@ -17,6 +17,7 @@ from raceverse.config import CACHE_DIR, RaceverseConfig
 from raceverse.course_bias import CourseBiasEngine
 from raceverse.history_features import RunHistory, build_run_history
 from raceverse.jockey_profiles import JockeyProfiles, month_index
+from raceverse.jockey_course_profiles import JockeyCourseProfiles
 from raceverse.pace_impact import PaceImpactProfiles, build_pace_impacts
 from raceverse.periods import floor_timestamp
 from raceverse.schemas import RaceContext
@@ -54,6 +55,7 @@ class Dataset:
     first_turn_default: float
     impacts: Optional[PaceImpactProfiles] = None
     course_bias: Optional[CourseBiasEngine] = None
+    jockey_course_profiles: Optional[JockeyCourseProfiles] = None
 
     def snapshot(self, month: int) -> Dict[str, np.ndarray]:
         """期間(月 / 週)ごとのスナップショット(騎手プロフィール + Pace Impact)。期間は昇順に処理されるので直近数期間だけ保持する。"""
@@ -115,7 +117,16 @@ class Dataset:
             odds=(sub["odds"].to_numpy(dtype=float) if not bool(race["is_upcoming"])
                   else np.full(len(sub), np.nan)),
             warnings=notes, horse_idx=sub["horse_idx"].to_numpy(), wakuban=sub["wakuban"].to_numpy(),
+            field_size=int(race["field_size"]),
         )
+        ctx.distance_change_group = self._distance_change_group(
+            idx, ctx.surface, ctx.distance_m,
+        )
+        if self.jockey_course_profiles is not None:
+            ctx.jockey_course_rates = self.jockey_course_profiles.rates(
+                ctx.month_idx, ctx.jockey_idx, ctx.track, ctx.surface, ctx.distance_m,
+                str(race["track_cd"]), str(race["course_kubun"]),
+            )
         if self.cfg.formation.gate_shift_weight:
             shifts = load_gate_shift(self.cfg.formation.gate_shift_path)
             ctx.formation_shift = np.array([shifts.get((ctx.race_id, h), 0.0) for h in ctx.horse_ids], dtype=float)
@@ -133,6 +144,12 @@ class Dataset:
             self.course_bias.compute(list(positions))
 
     def attach_course_bias(self, ctx: RaceContext, pos: int, going_override: Optional[int] = None) -> RaceContext:
+        if ctx.distance_change_group is None:
+            sl = self.run_slices[ctx.race_id]
+            rows = self.runs.iloc[sl]
+            row_positions = pd.Series(np.arange(sl.start, sl.stop), index=rows["horse_id"])
+            idx = row_positions.loc[ctx.horse_ids].to_numpy(dtype=int)
+            ctx.distance_change_group = self._distance_change_group(idx, ctx.surface, ctx.distance_m)
         if self.course_bias is None or not self.cfg.course_bias.enabled:
             return ctx
         if ctx.wakuban is None:
@@ -140,6 +157,16 @@ class Dataset:
             ctx.wakuban = runs.loc[ctx.horse_ids, "wakuban"].to_numpy()
         ctx.bias = self.course_bias.get(pos, going_override)
         return ctx
+
+    def _distance_change_group(self, idx: np.ndarray, surface: str, distance_m: int) -> np.ndarray:
+        previous_distance = self.history.last_distance_m[idx]
+        previous_surface = self.history.last_surface[idx]
+        valid = np.isfinite(previous_distance) & (previous_surface == surface)
+        return np.where(
+            valid,
+            np.where(previous_distance == distance_m, 0, np.where(previous_distance > distance_m, 1, 2)),
+            -1,
+        ).astype(np.int8)
 
     def outcomes(self, ctx: RaceContext) -> pd.DataFrame:
         """評価専用。予測入力には使わない。"""
@@ -196,6 +223,9 @@ def build_dataset(cfg: RaceverseConfig, upcoming_from: Optional[pd.Timestamp] = 
                  track_builder, data.warnings, {}, first_turn_default)
     ds.impacts = build_pace_impacts(ds, cfg, use_cache)
     ds.course_bias = CourseBiasEngine(races, runs, cfg.course_bias)
+    ds.jockey_course_profiles = JockeyCourseProfiles.build(
+        runs, races, base_month, n_months, cfg.refit_unit,
+    )
     return ds
 
 

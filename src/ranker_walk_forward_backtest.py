@@ -157,19 +157,27 @@ def apply_international_score_prior(scores: np.ndarray, test: pd.DataFrame, feat
     return adjusted
 
 
+def _ranker_relevance(ordered: pd.DataFrame, rank_column: str) -> pd.Series:
+    if "ranker_relevance" in ordered:
+        return pd.to_numeric(ordered["ranker_relevance"], errors="raise")
+    return ordered.groupby("race_id")[rank_column].transform("max") - ordered[rank_column] + 1
+
+
 def ranker_scores(
     train: pd.DataFrame,
     test: pd.DataFrame,
     features: list[str],
     *,
     model_hash_sink: list[str] | None = None,
+    model_sink: list[LGBMRanker] | None = None,
 ) -> np.ndarray:
     train_x, test_x = encode_train_test(train, test, features)
-    ordered = train.sort_values(["race_id", "actual_rank", "horse_id"]).reset_index(drop=True)
+    rank_column = "ranker_actual_rank" if "ranker_actual_rank" in train else "actual_rank"
+    ordered = train.sort_values(["race_id", rank_column, "horse_id"]).reset_index(drop=True)
     # Keep feature rows in exactly the same order as group sizes and relevance labels.
     ordered_x, test_x = encode_train_test(ordered, test, features)
     group_sizes = ordered.groupby("race_id", sort=False).size().tolist()
-    relevance = ordered.groupby("race_id")["actual_rank"].transform("max") - ordered["actual_rank"] + 1
+    relevance = _ranker_relevance(ordered, rank_column)
     model = LGBMRanker(objective="lambdarank", metric="ndcg", ndcg_eval_at=[1, 3], n_estimators=180,
                        learning_rate=0.04, num_leaves=15, max_depth=5, min_child_samples=80,
                        reg_lambda=2.0, random_state=SEED, verbosity=-1)
@@ -178,8 +186,41 @@ def ranker_scores(
         model_hash_sink.append(
             hashlib.sha256(model.booster_.model_to_string().encode("utf-8")).hexdigest()
         )
+    if model_sink is not None:
+        model_sink.append(model)
     scores = model.predict(test_x, raw_score=True)
     return apply_international_score_prior(scores, test, features)
+
+
+def ranker_scores_many(
+    train: pd.DataFrame,
+    tests: list[pd.DataFrame],
+    features: list[str],
+    *,
+    model_hash_sink: list[str] | None = None,
+) -> list[np.ndarray]:
+    """Fit once, then score multiple entrant sets with identical training and encoding."""
+    if not tests:
+        return []
+    rank_column = "ranker_actual_rank" if "ranker_actual_rank" in train else "actual_rank"
+    ordered = train.sort_values(["race_id", rank_column, "horse_id"]).reset_index(drop=True)
+    train_x, _ = encode_train_test(ordered, tests[0], features)
+    group_sizes = ordered.groupby("race_id", sort=False).size().tolist()
+    relevance = _ranker_relevance(ordered, rank_column)
+    model = LGBMRanker(objective="lambdarank", metric="ndcg", ndcg_eval_at=[1, 3], n_estimators=180,
+                       learning_rate=0.04, num_leaves=15, max_depth=5, min_child_samples=80,
+                       reg_lambda=2.0, random_state=SEED, verbosity=-1)
+    model.fit(train_x, relevance.to_numpy(), group=group_sizes)
+    if model_hash_sink is not None:
+        model_hash_sink.append(
+            hashlib.sha256(model.booster_.model_to_string().encode("utf-8")).hexdigest()
+        )
+    outputs = []
+    for test in tests:
+        _, test_x = encode_train_test(ordered, test, features)
+        scores = model.predict(test_x, raw_score=True)
+        outputs.append(apply_international_score_prior(scores, test, features))
+    return outputs
 
 
 def softmax_by_race(scores: np.ndarray, race_ids: pd.Series, temperature: float) -> np.ndarray:

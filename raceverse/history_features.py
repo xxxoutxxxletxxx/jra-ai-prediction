@@ -22,6 +22,8 @@ class RunHistory:
     closing_skill: np.ndarray  # [R] 直近5走の上がり相対(負=速い)の平均。履歴なしNaN
     rest_days: np.ndarray    # [R] 前走からの日数。履歴なしNaN
     n_prior: np.ndarray      # [R] 過去出走数(DB内)
+    last_distance_m: np.ndarray  # [R] 直前の完走平地レース距離。履歴なしNaN
+    last_surface: np.ndarray  # [R] 直前の完走平地レース馬場種別。履歴なし空文字
 
 
 def build_run_history(runs: pd.DataFrame, n_hist: int = 10, closing_window: int = 5) -> RunHistory:
@@ -36,12 +38,22 @@ def build_run_history(runs: pd.DataFrame, n_hist: int = 10, closing_window: int 
     corner_sorted = runs["early_corner_idx"].to_numpy(dtype=np.int8)[order]
     closing_sorted = runs["closing_rel"].to_numpy(dtype=np.float32)[order]
     date_sorted = dates[order]
+    distance_sorted = (
+        pd.to_numeric(runs["distance_m"], errors="coerce").to_numpy(dtype=float)[order]
+        if "distance_m" in runs else np.full(count, np.nan)
+    )
+    surface_sorted = (
+        runs["surface"].fillna("").astype(str).to_numpy()[order]
+        if "surface" in runs else np.full(count, "", dtype=object)
+    )
 
     hist_q = np.full((count, n_hist), np.nan, dtype=np.float32)
     hist_j = np.full((count, n_hist), -1, dtype=np.int32)
     hist_c = np.zeros((count, n_hist), dtype=np.int8)
     closing_stack = np.full((count, closing_window), np.nan, dtype=np.float32)
     rest = np.full(count, np.nan, dtype=np.float32)
+    last_distance = np.full(count, np.nan, dtype=np.float32)
+    last_surface = np.full(count, "", dtype=object)
     n_prior = np.zeros(count, dtype=np.int32)
     positions = np.arange(count)
     for k in range(1, n_hist + 1):
@@ -55,8 +67,11 @@ def build_run_history(runs: pd.DataFrame, n_hist: int = 10, closing_window: int 
             closing_stack[order, k - 1] = np.where(valid, closing_sorted[source], np.nan)
         if k == 1:
             rest[order] = np.where(valid, date_sorted - date_sorted[source], np.nan)
+            last_distance[order] = np.where(valid, distance_sorted[source], np.nan)
+            last_surface[order] = np.where(valid, surface_sorted[source], "")
         n_prior[order] += valid.astype(np.int32)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         skill = np.nanmean(closing_stack, axis=1)
-    return RunHistory(hist_q, hist_j, hist_c, skill.astype(np.float32), rest, n_prior)
+    return RunHistory(hist_q, hist_j, hist_c, skill.astype(np.float32), rest, n_prior,
+                      last_distance, last_surface)

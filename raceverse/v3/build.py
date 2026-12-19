@@ -65,7 +65,9 @@ def build_furlong(runs: pd.DataFrame, race: pd.DataFrame, pref_frame: pd.DataFra
 
 
 def build_from_frames(horse: pd.DataFrame, race: pd.DataFrame, profile: pd.DataFrame, track_cd: pd.DataFrame, ext: pd.DataFrame,
-                      position_from: Optional[pd.Timestamp] = None) -> dict:
+                      position_from: Optional[pd.Timestamp] = None,
+                      include_local_grade_shadow: bool = False,
+                      include_non_jra_dirt_grade_shadow: bool = False) -> dict:
     """回顧テーブル相当の3表(DBでも `build_review` の出力でも可)と地方・海外走から、全成分を作る。
     position_from を渡すと位置モデルはその期間以降だけ作る(それ以前の行は NaN。本番では構築済みの値と結合して使う)。"""
     runs = build_runs(horse, race, profile, track_cd)
@@ -73,7 +75,10 @@ def build_from_frames(horse: pd.DataFrame, race: pd.DataFrame, profile: pd.DataF
     position_features, position_pred, pref_frame = build_position(runs, position_from)
     furlong_features, races = build_furlong(runs, race, pref_frame)
     races = races.merge(going.going_prior(runs.drop_duplicates("race_id")), on="race_id", how="left")
-    return {"runs": runs, "going": going.going_scenario_features(runs), "external": external.profile_with_external(runs, ext, calibration),
+    return {"runs": runs, "going": going.going_scenario_features(runs),
+            "external": external.profile_with_external(runs, ext, calibration,
+                                                       include_local_grade_shadow=include_local_grade_shadow,
+                                                       include_non_jra_dirt_grade_shadow=include_non_jra_dirt_grade_shadow),
             "external_calibration": calibration, "position": position_features, "position_pred": position_pred,
             "position_pref": pref_frame, "furlong": furlong_features, "races": races}
 
