@@ -373,58 +373,39 @@ function renderModelConditionRoi(dateData) {
   var content = document.getElementById("conditionRoiContent");
   if (!note || !content || !appState.conditionRoi || !dateData) return;
 
-  var usedTracks = {};
-  Object.keys(dateData.tracks || {}).forEach(function (trackCode) {
-    var track = dateData.tracks[trackCode];
-    Object.keys(track.races || {}).forEach(function (raceNum) {
-      var horses = track.races[raceNum] || [];
-      var modelId = horses.length ? horses[0].model_id : null;
-      if (!modelId) return;
-      if (!usedTracks[modelId]) usedTracks[modelId] = {};
-      usedTracks[modelId][track.name] = true;
-    });
-  });
-
-  var models = (appState.conditionRoi.models || []).filter(function (model) {
-    return usedTracks[model.model_id];
-  });
-  if (!models.length) {
-    note.textContent = "今回の予想で使用したモデルの条件別データはありません。";
-    content.innerHTML = "";
+  var dateRoi = (appState.conditionRoi.dates || {})[appState.currentDate];
+  var conditions = dateRoi ? dateRoi.conditions || [] : [];
+  note.textContent = (appState.conditionRoi.note || "") +
+    " 評価期間: " + (appState.conditionRoi.evaluation_period || "");
+  if (!conditions.length) {
+    content.innerHTML =
+      '<p class="condition-roi-empty">今週末の開催条件に、掲載基準を満たす条件はありません。</p>';
     return;
   }
 
-  note.textContent = appState.conditionRoi.note || "";
-  content.innerHTML = models.map(function (model) {
-    var conditions = (model.conditions || []).filter(function (condition) {
-      return usedTracks[model.model_id][condition.track];
-    });
-    var rows = conditions.map(function (condition) {
-      return "<tr>" +
-        "<td>" + escapeHtml([
-          condition.class, condition.track, condition.surface,
-          condition.distance, condition.going
-        ].join(" ・ ")) + "</td>" +
-        "<td>" + escapeHtml(condition.bets) + "</td>" +
-        '<td class="condition-roi-positive">' + Number(condition.win_roi_pct).toFixed(1) + "%</td>" +
-        "<td>" + Number(condition.place_roi_pct).toFixed(1) + "%</td>" +
-        "</tr>";
-    }).join("");
-    return '<section class="condition-roi-model">' +
-      "<h3>" + escapeHtml(model.label) + "</h3>" +
-      '<p class="condition-roi-period">評価期間: ' + escapeHtml(model.evaluation_period) +
-      " ・ 対象 " + escapeHtml(model.races) + "レース</p>" +
-      (rows
-        ? '<div class="condition-roi-table-wrap"><table class="condition-roi-table">' +
-          "<thead><tr><th>クラス・競馬場・条件</th><th>件数</th><th>単勝</th><th>複勝</th></tr></thead>" +
-          "<tbody>" + rows + "</tbody></table></div>"
-        : '<p class="condition-roi-empty">今回の予想に使う開催地では、掲載基準を満たす条件がありません。</p>') +
-      "</section>";
+  var rows = conditions.map(function (condition) {
+    return "<tr>" +
+      "<td>" + escapeHtml([
+        condition.track, condition.surface, Number(condition.distance_m) + "m"
+      ].join(" ・ ")) + "</td>" +
+      "<td>" + escapeHtml(condition.model_label) + "</td>" +
+      "<td>" + escapeHtml(condition.weekend_races.map(function (race) {
+        return race + "R";
+      }).join(", ")) + "</td>" +
+      "<td>" + escapeHtml(condition.historical_races) + "</td>" +
+      '<td class="condition-roi-positive">' +
+      Number(condition.win_roi_pct).toFixed(1) + "%</td>" +
+      "</tr>";
   }).join("");
+  content.innerHTML =
+    '<div class="condition-roi-table-wrap"><table class="condition-roi-table">' +
+    "<thead><tr><th>競馬場・芝/ダート・距離</th><th>方式</th>" +
+    "<th>今週末の対象R</th><th>過去レース数</th><th>単勝回収率</th></tr></thead>" +
+    "<tbody>" + rows + "</tbody></table></div>";
 }
 
-function loadModelConditionRoi() {
-  fetchJSON("data/model-condition-roi.json")
+function loadWeekendConditionRoi() {
+  fetchJSON("data/weekend-condition-roi.json")
     .then(function (data) {
       appState.conditionRoi = data;
       if (appState.currentDate && appState.latest) {
@@ -469,7 +450,7 @@ function loadLatestAndRender() {
       });
 
       selectDate(dateKeys[0]);
-      loadModelConditionRoi();
+      loadWeekendConditionRoi();
     })
     .catch(function (err) {
       document.getElementById("recommendCard").innerHTML = '<div class="empty">データ読み込みに失敗しました</div>';
