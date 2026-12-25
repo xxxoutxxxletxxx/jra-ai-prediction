@@ -1,1139 +1,386 @@
 {
   "engine": "RACEVERSE",
   "version": "0.6",
-  "generated_at": "2026-12-20T03:49+09:00",
-  "model_as_of": "2026-12-20",
-  "training_data_through": "2026-12-13",
+  "generated_at": "2026-12-25T20:18+09:00",
+  "model_as_of": "2026-12-26",
+  "training_data_through": "2026-12-20",
   "simulations_per_race": 10000,
-  "scheduled_race_count": 35,
-  "predicted_race_count": 8,
-  "excluded_race_count": 23,
-  "not_predicted_race_count": 4,
+  "scheduled_race_count": 23,
+  "predicted_race_count": 5,
+  "excluded_race_count": 16,
+  "not_predicted_race_count": 2,
   "dates": [
     {
-      "date": "2026-12-20",
-      "label": "2026/12/20(日)",
+      "date": "2026-12-26",
+      "label": "2026/12/26(土)",
       "tracks": [
         {
           "code": "06",
           "name": "中山",
           "races": [
             {
-              "race_num": 9,
-              "generated_at": "2026-12-20T03:46:01+09:00",
-              "training_data_through": "2026-12-13",
+              "race_num": 11,
+              "generated_at": "2026-12-25T20:16:44+09:00",
+              "training_data_through": "2026-12-20",
               "model_level": "pace",
               "calibration_gamma": 1.35,
               "distance_m": 2000,
               "surface": "芝",
-              "race_name": "チバテレ杯",
+              "race_name": "ホープフルステークス",
               "published_going": null,
               "simulations": 10000,
               "missing_ability_count": 0,
               "pace_label": "ミドル",
-              "pace_probability": 0.9939,
-              "expected_winning_time_sec": 118.44462426177964,
-              "predicted_early_split_mean_sec": 35.600418579726814,
+              "pace_probability": 0.9884,
+              "expected_winning_time_sec": 119.20386285657231,
+              "predicted_early_split_mean_sec": 35.23221132130405,
               "early_section_m": 600.0,
               "horses": [
                 {
-                  "umaban": 16,
-                  "name": "イクシード",
-                  "win_probability": 0.39078879273701544,
-                  "place_probability": 0.611,
-                  "top3_probability": 0.611,
+                  "umaban": 4,
+                  "name": "ショウナンガレオン",
+                  "win_probability": 0.17582730500078225,
+                  "place_probability": 0.4118,
+                  "top3_probability": 0.4118,
                   "going_probabilities": {
-                    "good": 0.39078879273701544,
-                    "yielding": 0.4134952028654434,
-                    "soft": 0.41474598692973735,
-                    "heavy": 0.4424562403882955
+                    "good": 0.17582730500078225,
+                    "yielding": 0.18414227843000616,
+                    "soft": 0.1920522410615297,
+                    "heavy": 0.18957527085346337
                   },
                   "going_place_probabilities": {
-                    "good": 0.611,
-                    "yielding": 0.6337,
-                    "soft": 0.6391,
-                    "heavy": 0.6417
+                    "good": 0.4118,
+                    "yielding": 0.4248,
+                    "soft": 0.4313,
+                    "heavy": 0.4261
                   }
                 },
                 {
-                  "umaban": 12,
-                  "name": "アストリル",
-                  "win_probability": 0.11096775246478938,
-                  "place_probability": 0.3135,
-                  "top3_probability": 0.3135,
+                  "umaban": 2,
+                  "name": "オンユアマークス",
+                  "win_probability": 0.14572604390426383,
+                  "place_probability": 0.3632,
+                  "top3_probability": 0.3632,
                   "going_probabilities": {
-                    "good": 0.11096775246478938,
-                    "yielding": 0.09514761757813492,
-                    "soft": 0.10414871250492246,
-                    "heavy": 0.09211937172350046
+                    "good": 0.14572604390426383,
+                    "yielding": 0.15761275475107506,
+                    "soft": 0.15194069056051457,
+                    "heavy": 0.15517636053101233
                   },
                   "going_place_probabilities": {
-                    "good": 0.3135,
-                    "yielding": 0.3139,
-                    "soft": 0.314,
-                    "heavy": 0.3045
-                  }
-                },
-                {
-                  "umaban": 9,
-                  "name": "アメティスタ",
-                  "win_probability": 0.06419091853329778,
-                  "place_probability": 0.2249,
-                  "top3_probability": 0.2249,
-                  "going_probabilities": {
-                    "good": 0.06419091853329778,
-                    "yielding": 0.06523459920553443,
-                    "soft": 0.06153834160050513,
-                    "heavy": 0.05683334693553029
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.2249,
-                    "yielding": 0.2331,
-                    "soft": 0.2283,
-                    "heavy": 0.2239
-                  }
-                },
-                {
-                  "umaban": 14,
-                  "name": "マイスターヴェルク",
-                  "win_probability": 0.06307926149556209,
-                  "place_probability": 0.226,
-                  "top3_probability": 0.226,
-                  "going_probabilities": {
-                    "good": 0.06307926149556209,
-                    "yielding": 0.06167836752585545,
-                    "soft": 0.057325835301777185,
-                    "heavy": 0.05425593714831368
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.226,
-                    "yielding": 0.2199,
-                    "soft": 0.2151,
-                    "heavy": 0.2184
-                  }
-                },
-                {
-                  "umaban": 8,
-                  "name": "ラブリーリディア",
-                  "win_probability": 0.05880461613899457,
-                  "place_probability": 0.2218,
-                  "top3_probability": 0.2218,
-                  "going_probabilities": {
-                    "good": 0.05880461613899457,
-                    "yielding": 0.05721737270316825,
-                    "soft": 0.051445365983621524,
-                    "heavy": 0.05589252264357758
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.2218,
-                    "yielding": 0.2141,
-                    "soft": 0.2094,
-                    "heavy": 0.2196
-                  }
-                },
-                {
-                  "umaban": 10,
-                  "name": "ミツカネベネラ",
-                  "win_probability": 0.04567197063781965,
-                  "place_probability": 0.1893,
-                  "top3_probability": 0.1893,
-                  "going_probabilities": {
-                    "good": 0.04567197063781965,
-                    "yielding": 0.047196195981853914,
-                    "soft": 0.04788398699023918,
-                    "heavy": 0.04727582879180154
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.1893,
-                    "yielding": 0.1902,
-                    "soft": 0.1966,
-                    "heavy": 0.1904
-                  }
-                },
-                {
-                  "umaban": 5,
-                  "name": "オモイヲノセテ",
-                  "win_probability": 0.042973007590754585,
-                  "place_probability": 0.1712,
-                  "top3_probability": 0.1712,
-                  "going_probabilities": {
-                    "good": 0.042973007590754585,
-                    "yielding": 0.04260020088651632,
-                    "soft": 0.04151339636810084,
-                    "heavy": 0.03745385789731627
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.1712,
-                    "yielding": 0.1725,
-                    "soft": 0.182,
-                    "heavy": 0.1773
+                    "good": 0.3632,
+                    "yielding": 0.3692,
+                    "soft": 0.3677,
+                    "heavy": 0.3657
                   }
                 },
                 {
                   "umaban": 15,
-                  "name": "アリスメティーク",
-                  "win_probability": 0.03641785051921876,
-                  "place_probability": 0.1546,
-                  "top3_probability": 0.1546,
+                  "name": "ソブリオ",
+                  "win_probability": 0.11280991020498245,
+                  "place_probability": 0.3095,
+                  "top3_probability": 0.3095,
                   "going_probabilities": {
-                    "good": 0.03641785051921876,
-                    "yielding": 0.0342079616612515,
-                    "soft": 0.04228294483988426,
-                    "heavy": 0.036190108530450696
+                    "good": 0.11280991020498245,
+                    "yielding": 0.11721855390688996,
+                    "soft": 0.11756083827454049,
+                    "heavy": 0.12235300066757952
                   },
                   "going_place_probabilities": {
-                    "good": 0.1546,
-                    "yielding": 0.1562,
-                    "soft": 0.1622,
-                    "heavy": 0.1608
+                    "good": 0.3095,
+                    "yielding": 0.3252,
+                    "soft": 0.3183,
+                    "heavy": 0.3237
+                  }
+                },
+                {
+                  "umaban": 1,
+                  "name": "ノヴァヴェローチェ",
+                  "win_probability": 0.11475522153377896,
+                  "place_probability": 0.314,
+                  "top3_probability": 0.314,
+                  "going_probabilities": {
+                    "good": 0.11475522153377896,
+                    "yielding": 0.10798977175540074,
+                    "soft": 0.10966616187517886,
+                    "heavy": 0.10629148154868748
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.314,
+                    "yielding": 0.3141,
+                    "soft": 0.3232,
+                    "heavy": 0.3035
                   }
                 },
                 {
                   "umaban": 13,
-                  "name": "プリムツァール",
-                  "win_probability": 0.04108733906707642,
-                  "place_probability": 0.168,
-                  "top3_probability": 0.168,
+                  "name": "アゴルディーノ",
+                  "win_probability": 0.09943934055115491,
+                  "place_probability": 0.2721,
+                  "top3_probability": 0.2721,
                   "going_probabilities": {
-                    "good": 0.04108733906707642,
-                    "yielding": 0.040730891233371334,
-                    "soft": 0.03718761067159907,
-                    "heavy": 0.035666882188871644
+                    "good": 0.09943934055115491,
+                    "yielding": 0.0853968007847372,
+                    "soft": 0.08687177345254912,
+                    "heavy": 0.08239372887169757
                   },
                   "going_place_probabilities": {
-                    "good": 0.168,
-                    "yielding": 0.1674,
-                    "soft": 0.1659,
-                    "heavy": 0.1618
-                  }
-                },
-                {
-                  "umaban": 11,
-                  "name": "カーヴドヴァン",
-                  "win_probability": 0.03857153359533885,
-                  "place_probability": 0.1673,
-                  "top3_probability": 0.1673,
-                  "going_probabilities": {
-                    "good": 0.03857153359533885,
-                    "yielding": 0.03578442171191049,
-                    "soft": 0.03665565956927158,
-                    "heavy": 0.03400595006895335
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.1673,
-                    "yielding": 0.1548,
-                    "soft": 0.1579,
-                    "heavy": 0.1547
+                    "good": 0.2721,
+                    "yielding": 0.2647,
+                    "soft": 0.2633,
+                    "heavy": 0.2631
                   }
                 },
                 {
                   "umaban": 3,
-                  "name": "サラスヴァティー",
-                  "win_probability": 0.023449179397057866,
-                  "place_probability": 0.102,
-                  "top3_probability": 0.102,
+                  "name": "デアグランツ",
+                  "win_probability": 0.0922830634446924,
+                  "place_probability": 0.2579,
+                  "top3_probability": 0.2579,
                   "going_probabilities": {
-                    "good": 0.023449179397057866,
-                    "yielding": 0.02165341406820855,
-                    "soft": 0.021050576695927133,
-                    "heavy": 0.02506554630978637
+                    "good": 0.0922830634446924,
+                    "yielding": 0.09084470517607911,
+                    "soft": 0.08645517195768657,
+                    "heavy": 0.09506634421179064
                   },
                   "going_place_probabilities": {
-                    "good": 0.102,
-                    "yielding": 0.1079,
-                    "soft": 0.103,
-                    "heavy": 0.1106
+                    "good": 0.2579,
+                    "yielding": 0.2625,
+                    "soft": 0.256,
+                    "heavy": 0.2749
                   }
                 },
-                {
-                  "umaban": 18,
-                  "name": "フレキシブル",
-                  "win_probability": 0.019535680025782116,
-                  "place_probability": 0.0997,
-                  "top3_probability": 0.0997,
-                  "going_probabilities": {
-                    "good": 0.019535680025782116,
-                    "yielding": 0.01972768066088104,
-                    "soft": 0.0211425972841589,
-                    "heavy": 0.021421331374301897
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.0997,
-                    "yielding": 0.0902,
-                    "soft": 0.0951,
-                    "heavy": 0.0973
-                  }
-                },
-                {
-                  "umaban": 2,
-                  "name": "グレイトクラウン",
-                  "win_probability": 0.015816158381715146,
-                  "place_probability": 0.0761,
-                  "top3_probability": 0.0761,
-                  "going_probabilities": {
-                    "good": 0.015816158381715146,
-                    "yielding": 0.01619319891064029,
-                    "soft": 0.01454660563218325,
-                    "heavy": 0.01427941137953856
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.0761,
-                    "yielding": 0.0776,
-                    "soft": 0.0755,
-                    "heavy": 0.0724
-                  }
-                },
-                {
-                  "umaban": 6,
-                  "name": "レッセパッセ",
-                  "win_probability": 0.013125135639829418,
-                  "place_probability": 0.071,
-                  "top3_probability": 0.071,
-                  "going_probabilities": {
-                    "good": 0.013125135639829418,
-                    "yielding": 0.012848893434194599,
-                    "soft": 0.012497297224524233,
-                    "heavy": 0.015025791815783658
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.071,
-                    "yielding": 0.0657,
-                    "soft": 0.0623,
-                    "heavy": 0.0713
-                  }
-                },
-                {
-                  "umaban": 4,
-                  "name": "ホウオウシンデレラ",
-                  "win_probability": 0.009726430220687017,
-                  "place_probability": 0.0617,
-                  "top3_probability": 0.0617,
-                  "going_probabilities": {
-                    "good": 0.009726430220687017,
-                    "yielding": 0.013666017040541763,
-                    "soft": 0.01162175468712619,
-                    "heavy": 0.010779193280260738
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.0617,
-                    "yielding": 0.0674,
-                    "soft": 0.0613,
-                    "heavy": 0.0661
-                  }
-                },
-                {
-                  "umaban": 17,
-                  "name": "コスモイシュタル",
-                  "win_probability": 0.012635350223581504,
-                  "place_probability": 0.0659,
-                  "top3_probability": 0.0659,
-                  "going_probabilities": {
-                    "good": 0.012635350223581504,
-                    "yielding": 0.010632848056867221,
-                    "soft": 0.013225728584395137,
-                    "heavy": 0.010246554848500882
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.0659,
-                    "yielding": 0.0604,
-                    "soft": 0.0668,
-                    "heavy": 0.06
-                  }
-                },
-                {
-                  "umaban": 1,
-                  "name": "ブラックルビー",
-                  "win_probability": 0.006750967905455882,
-                  "place_probability": 0.0386,
-                  "top3_probability": 0.0386,
-                  "going_probabilities": {
-                    "good": 0.006750967905455882,
-                    "yielding": 0.005361069825797541,
-                    "soft": 0.00647315728770118,
-                    "heavy": 0.006863512425985414
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.0386,
-                    "yielding": 0.0362,
-                    "soft": 0.0352,
-                    "heavy": 0.0393
-                  }
-                },
-                {
-                  "umaban": 7,
-                  "name": "ミラーダカリエンテ",
-                  "win_probability": 0.006408055426023586,
-                  "place_probability": 0.0374,
-                  "top3_probability": 0.0374,
-                  "going_probabilities": {
-                    "good": 0.006408055426023586,
-                    "yielding": 0.006624046649828913,
-                    "soft": 0.0047144418443253715,
-                    "heavy": 0.004168612249231414
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.0374,
-                    "yielding": 0.0388,
-                    "soft": 0.0303,
-                    "heavy": 0.0299
-                  }
-                }
-              ],
-              "going_scenarios": {
-                "good": {
-                  "label": "良",
-                  "top_umaban": 16
-                },
-                "yielding": {
-                  "label": "稍重",
-                  "top_umaban": 16
-                },
-                "soft": {
-                  "label": "重",
-                  "top_umaban": 16
-                },
-                "heavy": {
-                  "label": "不良",
-                  "top_umaban": 16
-                }
-              },
-              "scenario_favorite_changes": false,
-              "race_class_name": "2勝クラス",
-              "age_label": "3歳以上"
-            },
-            {
-              "race_num": 12,
-              "generated_at": "2026-12-20T03:36:03+09:00",
-              "training_data_through": "2026-12-13",
-              "model_level": "base",
-              "calibration_gamma": null,
-              "distance_m": 1600,
-              "surface": "芝",
-              "race_name": null,
-              "published_going": null,
-              "simulations": 10000,
-              "missing_ability_count": 0,
-              "pace_label": "ミドル",
-              "pace_probability": 0.9993,
-              "expected_winning_time_sec": 92.0510084662269,
-              "predicted_early_split_mean_sec": 34.811571867061,
-              "early_section_m": 600.0,
-              "horses": [
                 {
                   "umaban": 12,
-                  "name": "ジーネキング",
-                  "win_probability": 0.1899,
-                  "place_probability": 0.4996,
-                  "top3_probability": 0.4996,
+                  "name": "ショウナンバトレニ",
+                  "win_probability": 0.03548098612773011,
+                  "place_probability": 0.128,
+                  "top3_probability": 0.128,
                   "going_probabilities": {
-                    "good": 0.1899,
-                    "yielding": 0.1948,
-                    "soft": 0.2044,
-                    "heavy": 0.1941
+                    "good": 0.03548098612773011,
+                    "yielding": 0.03274172649650278,
+                    "soft": 0.03683252911629083,
+                    "heavy": 0.03646172626376375
                   },
                   "going_place_probabilities": {
-                    "good": 0.4996,
-                    "yielding": 0.5138,
-                    "soft": 0.5285,
-                    "heavy": 0.5122
-                  }
-                },
-                {
-                  "umaban": 14,
-                  "name": "ダノンプレサージュ",
-                  "win_probability": 0.1301,
-                  "place_probability": 0.3925,
-                  "top3_probability": 0.3925,
-                  "going_probabilities": {
-                    "good": 0.1301,
-                    "yielding": 0.1384,
-                    "soft": 0.1354,
-                    "heavy": 0.1385
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.3925,
-                    "yielding": 0.4109,
-                    "soft": 0.4071,
-                    "heavy": 0.41
-                  }
-                },
-                {
-                  "umaban": 1,
-                  "name": "ルールザウェイヴ",
-                  "win_probability": 0.1286,
-                  "place_probability": 0.3795,
-                  "top3_probability": 0.3795,
-                  "going_probabilities": {
-                    "good": 0.1286,
-                    "yielding": 0.1244,
-                    "soft": 0.1237,
-                    "heavy": 0.1242
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.3795,
-                    "yielding": 0.3774,
-                    "soft": 0.3818,
-                    "heavy": 0.3763
-                  }
-                },
-                {
-                  "umaban": 3,
-                  "name": "イヌボウノウタゴエ",
-                  "win_probability": 0.1007,
-                  "place_probability": 0.3197,
-                  "top3_probability": 0.3197,
-                  "going_probabilities": {
-                    "good": 0.1007,
-                    "yielding": 0.1049,
-                    "soft": 0.106,
-                    "heavy": 0.1048
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.3197,
-                    "yielding": 0.3276,
-                    "soft": 0.3268,
-                    "heavy": 0.3272
-                  }
-                },
-                {
-                  "umaban": 2,
-                  "name": "アルバンヌ",
-                  "win_probability": 0.101,
-                  "place_probability": 0.3118,
-                  "top3_probability": 0.3118,
-                  "going_probabilities": {
-                    "good": 0.101,
-                    "yielding": 0.1023,
-                    "soft": 0.1,
-                    "heavy": 0.1021
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.3118,
-                    "yielding": 0.3081,
-                    "soft": 0.3155,
-                    "heavy": 0.3081
-                  }
-                },
-                {
-                  "umaban": 5,
-                  "name": "スマイルカーブ",
-                  "win_probability": 0.0708,
-                  "place_probability": 0.2235,
-                  "top3_probability": 0.2235,
-                  "going_probabilities": {
-                    "good": 0.0708,
-                    "yielding": 0.0684,
-                    "soft": 0.0714,
-                    "heavy": 0.0687
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.2235,
-                    "yielding": 0.2182,
-                    "soft": 0.2215,
-                    "heavy": 0.218
-                  }
-                },
-                {
-                  "umaban": 10,
-                  "name": "ウインイザナミ",
-                  "win_probability": 0.0439,
-                  "place_probability": 0.1416,
-                  "top3_probability": 0.1416,
-                  "going_probabilities": {
-                    "good": 0.0439,
-                    "yielding": 0.0398,
-                    "soft": 0.0371,
-                    "heavy": 0.04
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.1416,
-                    "yielding": 0.1315,
-                    "soft": 0.1246,
-                    "heavy": 0.1318
-                  }
-                },
-                {
-                  "umaban": 9,
-                  "name": "レッドレナート",
-                  "win_probability": 0.039,
-                  "place_probability": 0.1286,
-                  "top3_probability": 0.1286,
-                  "going_probabilities": {
-                    "good": 0.039,
-                    "yielding": 0.0417,
-                    "soft": 0.0403,
-                    "heavy": 0.0417
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.1286,
-                    "yielding": 0.1278,
-                    "soft": 0.1262,
-                    "heavy": 0.1282
-                  }
-                },
-                {
-                  "umaban": 15,
-                  "name": "パワースナッチ",
-                  "win_probability": 0.0412,
-                  "place_probability": 0.1313,
-                  "top3_probability": 0.1313,
-                  "going_probabilities": {
-                    "good": 0.0412,
-                    "yielding": 0.0388,
-                    "soft": 0.0389,
-                    "heavy": 0.0389
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.1313,
-                    "yielding": 0.1319,
-                    "soft": 0.1283,
-                    "heavy": 0.1324
-                  }
-                },
-                {
-                  "umaban": 6,
-                  "name": "コスモキャバリエ",
-                  "win_probability": 0.0396,
-                  "place_probability": 0.121,
-                  "top3_probability": 0.121,
-                  "going_probabilities": {
-                    "good": 0.0396,
-                    "yielding": 0.0369,
-                    "soft": 0.0355,
-                    "heavy": 0.037
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.121,
-                    "yielding": 0.1195,
-                    "soft": 0.1181,
-                    "heavy": 0.1199
-                  }
-                },
-                {
-                  "umaban": 11,
-                  "name": "ソニックライン",
-                  "win_probability": 0.03,
-                  "place_probability": 0.0931,
-                  "top3_probability": 0.0931,
-                  "going_probabilities": {
-                    "good": 0.03,
-                    "yielding": 0.0254,
-                    "soft": 0.029,
-                    "heavy": 0.0255
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.0931,
-                    "yielding": 0.0851,
-                    "soft": 0.0877,
-                    "heavy": 0.0853
-                  }
-                },
-                {
-                  "umaban": 4,
-                  "name": "エイヨーアメジスト",
-                  "win_probability": 0.0221,
-                  "place_probability": 0.0689,
-                  "top3_probability": 0.0689,
-                  "going_probabilities": {
-                    "good": 0.0221,
-                    "yielding": 0.022,
-                    "soft": 0.0221,
-                    "heavy": 0.0222
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.0689,
-                    "yielding": 0.065,
-                    "soft": 0.0667,
-                    "heavy": 0.0655
-                  }
-                },
-                {
-                  "umaban": 8,
-                  "name": "ツルマウカタチ",
-                  "win_probability": 0.0188,
-                  "place_probability": 0.0567,
-                  "top3_probability": 0.0567,
-                  "going_probabilities": {
-                    "good": 0.0188,
-                    "yielding": 0.0195,
-                    "soft": 0.0145,
-                    "heavy": 0.0195
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.0567,
-                    "yielding": 0.0571,
-                    "soft": 0.0459,
-                    "heavy": 0.0574
-                  }
-                },
-                {
-                  "umaban": 16,
-                  "name": "フミサウンド",
-                  "win_probability": 0.0192,
-                  "place_probability": 0.0585,
-                  "top3_probability": 0.0585,
-                  "going_probabilities": {
-                    "good": 0.0192,
-                    "yielding": 0.0183,
-                    "soft": 0.0195,
-                    "heavy": 0.0183
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.0585,
-                    "yielding": 0.0551,
-                    "soft": 0.053,
-                    "heavy": 0.0555
-                  }
-                },
-                {
-                  "umaban": 13,
-                  "name": "コスモオピニオン",
-                  "win_probability": 0.0146,
-                  "place_probability": 0.041,
-                  "top3_probability": 0.041,
-                  "going_probabilities": {
-                    "good": 0.0146,
-                    "yielding": 0.0131,
-                    "soft": 0.0123,
-                    "heavy": 0.0131
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.041,
-                    "yielding": 0.0405,
-                    "soft": 0.0391,
-                    "heavy": 0.0409
-                  }
-                },
-                {
-                  "umaban": 7,
-                  "name": "ブライティアダイヤ",
-                  "win_probability": 0.0105,
-                  "place_probability": 0.0327,
-                  "top3_probability": 0.0327,
-                  "going_probabilities": {
-                    "good": 0.0105,
-                    "yielding": 0.0113,
-                    "soft": 0.0099,
-                    "heavy": 0.0114
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.0327,
-                    "yielding": 0.0305,
-                    "soft": 0.0292,
-                    "heavy": 0.0313
-                  }
-                }
-              ],
-              "going_scenarios": {
-                "good": {
-                  "label": "良",
-                  "top_umaban": 12
-                },
-                "yielding": {
-                  "label": "稍重",
-                  "top_umaban": 12
-                },
-                "soft": {
-                  "label": "重",
-                  "top_umaban": 12
-                },
-                "heavy": {
-                  "label": "不良",
-                  "top_umaban": 12
-                }
-              },
-              "scenario_favorite_changes": false,
-              "race_class_name": "2勝クラス",
-              "age_label": "3歳以上"
-            }
-          ]
-        },
-        {
-          "code": "07",
-          "name": "中京",
-          "races": [
-            {
-              "race_num": 12,
-              "generated_at": "2026-12-20T03:42:11+09:00",
-              "training_data_through": "2026-12-13",
-              "model_level": "formation",
-              "calibration_gamma": 1.35,
-              "distance_m": 1400,
-              "surface": "芝",
-              "race_name": "尾張特別",
-              "published_going": null,
-              "simulations": 10000,
-              "missing_ability_count": 0,
-              "pace_label": "ミドル",
-              "pace_probability": 0.9939,
-              "expected_winning_time_sec": 78.8387364458734,
-              "predicted_early_split_mean_sec": 33.876194407721655,
-              "early_section_m": 600.0,
-              "horses": [
-                {
-                  "umaban": 12,
-                  "name": "ムーンライトダイヤ",
-                  "win_probability": 0.21490935541219738,
-                  "place_probability": 0.4349,
-                  "top3_probability": 0.4349,
-                  "going_probabilities": {
-                    "good": 0.21490935541219738,
-                    "yielding": 0.21826161936086255,
-                    "soft": 0.22422921107004093,
-                    "heavy": 0.2135102713425313
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.4349,
-                    "yielding": 0.4434,
-                    "soft": 0.4516,
-                    "heavy": 0.4356
-                  }
-                },
-                {
-                  "umaban": 18,
-                  "name": "ストップザタイム",
-                  "win_probability": 0.11551095389781539,
-                  "place_probability": 0.3044,
-                  "top3_probability": 0.3044,
-                  "going_probabilities": {
-                    "good": 0.11551095389781539,
-                    "yielding": 0.11776916318238316,
-                    "soft": 0.11922706663920672,
-                    "heavy": 0.12663821917513
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.3044,
-                    "yielding": 0.3061,
-                    "soft": 0.3118,
-                    "heavy": 0.3146
-                  }
-                },
-                {
-                  "umaban": 6,
-                  "name": "サディーク",
-                  "win_probability": 0.11885084485521777,
-                  "place_probability": 0.3178,
-                  "top3_probability": 0.3178,
-                  "going_probabilities": {
-                    "good": 0.11885084485521777,
-                    "yielding": 0.110831654138844,
-                    "soft": 0.11499912206979974,
-                    "heavy": 0.11159306984604757
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.3178,
-                    "yielding": 0.3159,
-                    "soft": 0.321,
-                    "heavy": 0.314
-                  }
-                },
-                {
-                  "umaban": 16,
-                  "name": "ワインクーラー",
-                  "win_probability": 0.11084700726196386,
-                  "place_probability": 0.3018,
-                  "top3_probability": 0.3018,
-                  "going_probabilities": {
-                    "good": 0.11084700726196386,
-                    "yielding": 0.11655482114480678,
-                    "soft": 0.11741024650722948,
-                    "heavy": 0.11429163447755228
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.3018,
-                    "yielding": 0.3124,
-                    "soft": 0.3178,
-                    "heavy": 0.3101
-                  }
-                },
-                {
-                  "umaban": 7,
-                  "name": "ネッタイヤライ",
-                  "win_probability": 0.0907107548693811,
-                  "place_probability": 0.2656,
-                  "top3_probability": 0.2656,
-                  "going_probabilities": {
-                    "good": 0.0907107548693811,
-                    "yielding": 0.08590229557846908,
-                    "soft": 0.08670387667873392,
-                    "heavy": 0.09389930834611353
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.2656,
-                    "yielding": 0.2687,
-                    "soft": 0.2716,
-                    "heavy": 0.271
-                  }
-                },
-                {
-                  "umaban": 10,
-                  "name": "ビッグフラワー",
-                  "win_probability": 0.052637387326159656,
-                  "place_probability": 0.1817,
-                  "top3_probability": 0.1817,
-                  "going_probabilities": {
-                    "good": 0.052637387326159656,
-                    "yielding": 0.05189133814615054,
-                    "soft": 0.05043812730882845,
-                    "heavy": 0.049134684477492814
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.1817,
-                    "yielding": 0.1777,
-                    "soft": 0.1759,
-                    "heavy": 0.1786
-                  }
-                },
-                {
-                  "umaban": 14,
-                  "name": "チュウワメロディー",
-                  "win_probability": 0.0495768159126962,
-                  "place_probability": 0.1814,
-                  "top3_probability": 0.1814,
-                  "going_probabilities": {
-                    "good": 0.0495768159126962,
-                    "yielding": 0.04920594410977368,
-                    "soft": 0.04850587786254517,
-                    "heavy": 0.05193380529560157
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.1814,
-                    "yielding": 0.1872,
-                    "soft": 0.1871,
-                    "heavy": 0.1868
-                  }
-                },
-                {
-                  "umaban": 2,
-                  "name": "レイククレセント",
-                  "win_probability": 0.04764327178013235,
-                  "place_probability": 0.1701,
-                  "top3_probability": 0.1701,
-                  "going_probabilities": {
-                    "good": 0.04764327178013235,
-                    "yielding": 0.04679717215519139,
-                    "soft": 0.046118391359907994,
-                    "heavy": 0.04566358667625383
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.1701,
-                    "yielding": 0.1643,
-                    "soft": 0.1635,
-                    "heavy": 0.1626
-                  }
-                },
-                {
-                  "umaban": 1,
-                  "name": "ステキサプライズ",
-                  "win_probability": 0.03536236614998295,
-                  "place_probability": 0.133,
-                  "top3_probability": 0.133,
-                  "going_probabilities": {
-                    "good": 0.03536236614998295,
-                    "yielding": 0.03435977862502709,
-                    "soft": 0.032921950426084194,
-                    "heavy": 0.03411571184557764
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.133,
+                    "good": 0.128,
                     "yielding": 0.1258,
-                    "soft": 0.1235,
-                    "heavy": 0.1238
-                  }
-                },
-                {
-                  "umaban": 17,
-                  "name": "ストレイトアスク",
-                  "win_probability": 0.029171377742523576,
-                  "place_probability": 0.1157,
-                  "top3_probability": 0.1157,
-                  "going_probabilities": {
-                    "good": 0.029171377742523576,
-                    "yielding": 0.031088590654048467,
-                    "soft": 0.030341082799766567,
-                    "heavy": 0.028632552238652173
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.1157,
-                    "yielding": 0.1192,
-                    "soft": 0.1169,
-                    "heavy": 0.1171
+                    "soft": 0.1314,
+                    "heavy": 0.1312
                   }
                 },
                 {
                   "umaban": 11,
-                  "name": "アスクドリームモア",
-                  "win_probability": 0.02360481408159451,
-                  "place_probability": 0.0989,
-                  "top3_probability": 0.0989,
+                  "name": "スタースポット",
+                  "win_probability": 0.031343183172543115,
+                  "place_probability": 0.1228,
+                  "top3_probability": 0.1228,
                   "going_probabilities": {
-                    "good": 0.02360481408159451,
-                    "yielding": 0.027590902517693108,
-                    "soft": 0.025857964446544028,
-                    "heavy": 0.024613873755023677
+                    "good": 0.031343183172543115,
+                    "yielding": 0.03188012485472614,
+                    "soft": 0.03213151681264692,
+                    "heavy": 0.03535995538242917
                   },
                   "going_place_probabilities": {
-                    "good": 0.0989,
-                    "yielding": 0.0997,
-                    "soft": 0.0972,
-                    "heavy": 0.0976
+                    "good": 0.1228,
+                    "yielding": 0.1229,
+                    "soft": 0.1236,
+                    "heavy": 0.1268
                   }
                 },
                 {
-                  "umaban": 4,
-                  "name": "アロンソア",
-                  "win_probability": 0.023705078306979977,
-                  "place_probability": 0.0991,
-                  "top3_probability": 0.0991,
+                  "umaban": 6,
+                  "name": "サトノセブンス",
+                  "win_probability": 0.025498029205525567,
+                  "place_probability": 0.1141,
+                  "top3_probability": 0.1141,
                   "going_probabilities": {
-                    "good": 0.023705078306979977,
-                    "yielding": 0.02440661638608672,
-                    "soft": 0.022942669370536913,
-                    "heavy": 0.024009820413806816
+                    "good": 0.025498029205525567,
+                    "yielding": 0.03049284457339659,
+                    "soft": 0.03213151681264692,
+                    "heavy": 0.026365928580052198
                   },
                   "going_place_probabilities": {
-                    "good": 0.0991,
-                    "yielding": 0.0988,
-                    "soft": 0.0968,
-                    "heavy": 0.1013
+                    "good": 0.1141,
+                    "yielding": 0.1163,
+                    "soft": 0.1231,
+                    "heavy": 0.1152
                   }
                 },
                 {
-                  "umaban": 8,
-                  "name": "セルズパワー",
-                  "win_probability": 0.022608275639689198,
-                  "place_probability": 0.0965,
-                  "top3_probability": 0.0965,
+                  "umaban": 10,
+                  "name": "キャピタルストーン",
+                  "win_probability": 0.02319073873457593,
+                  "place_probability": 0.1002,
+                  "top3_probability": 0.1002,
                   "going_probabilities": {
-                    "good": 0.022608275639689198,
-                    "yielding": 0.02370179497985367,
-                    "soft": 0.022646306324368443,
-                    "heavy": 0.0226156697552958
+                    "good": 0.02319073873457593,
+                    "yielding": 0.024205528903588625,
+                    "soft": 0.022668620218828237,
+                    "heavy": 0.026875681648239672
                   },
                   "going_place_probabilities": {
-                    "good": 0.0965,
-                    "yielding": 0.0909,
-                    "soft": 0.0872,
-                    "heavy": 0.0918
-                  }
-                },
-                {
-                  "umaban": 9,
-                  "name": "メイケイバートン",
-                  "win_probability": 0.01864293026246841,
-                  "place_probability": 0.0722,
-                  "top3_probability": 0.0722,
-                  "going_probabilities": {
-                    "good": 0.01864293026246841,
-                    "yielding": 0.015419581779412458,
-                    "soft": 0.014781056724185764,
-                    "heavy": 0.01589806976882244
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.0722,
-                    "yielding": 0.0673,
-                    "soft": 0.0654,
-                    "heavy": 0.0709
-                  }
-                },
-                {
-                  "umaban": 3,
-                  "name": "キャッスルレイク",
-                  "win_probability": 0.01596257181675769,
-                  "place_probability": 0.0716,
-                  "top3_probability": 0.0716,
-                  "going_probabilities": {
-                    "good": 0.01596257181675769,
-                    "yielding": 0.015329923509329553,
-                    "soft": 0.014079115027755829,
-                    "heavy": 0.014296710585065897
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.0716,
-                    "yielding": 0.0735,
-                    "soft": 0.0703,
-                    "heavy": 0.0753
+                    "good": 0.1002,
+                    "yielding": 0.0991,
+                    "soft": 0.0962,
+                    "heavy": 0.1038
                   }
                 },
                 {
                   "umaban": 5,
-                  "name": "ブルーサンセット",
-                  "win_probability": 0.009734805904782316,
-                  "place_probability": 0.0524,
-                  "top3_probability": 0.0524,
+                  "name": "トロカアニマダ",
+                  "win_probability": 0.02631369355264659,
+                  "place_probability": 0.1041,
+                  "top3_probability": 0.1041,
                   "going_probabilities": {
-                    "good": 0.009734805904782316,
-                    "yielding": 0.01202724567507094,
-                    "soft": 0.011611344927673193,
-                    "heavy": 0.011480258717060153
+                    "good": 0.02631369355264659,
+                    "yielding": 0.022130897987669367,
+                    "soft": 0.020346805945195827,
+                    "heavy": 0.02093200997490811
                   },
                   "going_place_probabilities": {
-                    "good": 0.0524,
-                    "yielding": 0.0527,
-                    "soft": 0.0514,
-                    "heavy": 0.0528
+                    "good": 0.1041,
+                    "yielding": 0.0943,
+                    "soft": 0.0915,
+                    "heavy": 0.0989
                   }
                 },
                 {
-                  "umaban": 15,
-                  "name": "クォーツァイト",
-                  "win_probability": 0.010866146700029342,
-                  "place_probability": 0.054,
-                  "top3_probability": 0.054,
+                  "umaban": 16,
+                  "name": "アラータス",
+                  "win_probability": 0.021522520288919163,
+                  "place_probability": 0.0893,
+                  "top3_probability": 0.0893,
                   "going_probabilities": {
-                    "good": 0.010866146700029342,
-                    "yielding": 0.010456956471608108,
-                    "soft": 0.009666347761772649,
-                    "heavy": 0.009300953713859876
+                    "good": 0.021522520288919163,
+                    "yielding": 0.02470651691347564,
+                    "soft": 0.021209849710358428,
+                    "heavy": 0.02170195006873444
                   },
                   "going_place_probabilities": {
-                    "good": 0.054,
-                    "yielding": 0.0478,
-                    "soft": 0.0454,
-                    "heavy": 0.049
+                    "good": 0.0893,
+                    "yielding": 0.0937,
+                    "soft": 0.0908,
+                    "heavy": 0.0946
                   }
                 },
                 {
-                  "umaban": 13,
-                  "name": "レッドバレンティア",
-                  "win_probability": 0.009655242079628281,
+                  "umaban": 7,
+                  "name": "ベルウッドディープ",
+                  "win_probability": 0.024487896661993577,
+                  "place_probability": 0.1044,
+                  "top3_probability": 0.1044,
+                  "going_probabilities": {
+                    "good": 0.024487896661993577,
+                    "yielding": 0.023112805897723993,
+                    "soft": 0.023654937853145232,
+                    "heavy": 0.020454483080701937
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.1044,
+                    "yielding": 0.0968,
+                    "soft": 0.1012,
+                    "heavy": 0.096
+                  }
+                },
+                {
+                  "umaban": 9,
+                  "name": "オンザボー",
+                  "win_probability": 0.02348845460251162,
+                  "place_probability": 0.0979,
+                  "top3_probability": 0.0979,
+                  "going_probabilities": {
+                    "good": 0.02348845460251162,
+                    "yielding": 0.019820353994540456,
+                    "soft": 0.018929361192460817,
+                    "heavy": 0.020740656501106708
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.0979,
+                    "yielding": 0.0894,
+                    "soft": 0.0831,
+                    "heavy": 0.0908
+                  }
+                },
+                {
+                  "umaban": 14,
+                  "name": "ダノンカンタービレ",
+                  "win_probability": 0.021814556833577768,
+                  "place_probability": 0.0882,
+                  "top3_probability": 0.0882,
+                  "going_probabilities": {
+                    "good": 0.021814556833577768,
+                    "yielding": 0.02106370831431755,
+                    "soft": 0.01958753235803823,
+                    "heavy": 0.017194139860027973
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.0882,
+                    "yielding": 0.0868,
+                    "soft": 0.0799,
+                    "heavy": 0.0764
+                  }
+                },
+                {
+                  "umaban": 17,
+                  "name": "イドム",
+                  "win_probability": 0.01581670132457838,
+                  "place_probability": 0.0736,
+                  "top3_probability": 0.0736,
+                  "going_probabilities": {
+                    "good": 0.01581670132457838,
+                    "yielding": 0.015584982342398718,
+                    "soft": 0.01781480485919298,
+                    "heavy": 0.014958353420829436
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.0736,
+                    "yielding": 0.0636,
+                    "soft": 0.0677,
+                    "heavy": 0.0638
+                  }
+                },
+                {
+                  "umaban": 8,
+                  "name": "ポルトブルー",
+                  "win_probability": 0.010202354855743334,
                   "place_probability": 0.0489,
                   "top3_probability": 0.0489,
                   "going_probabilities": {
-                    "good": 0.009655242079628281,
-                    "yielding": 0.008404601585388683,
-                    "soft": 0.007520242695019983,
-                    "heavy": 0.008371799570112661
+                    "good": 0.010202354855743334,
+                    "yielding": 0.011055644917471968,
+                    "soft": 0.010145647939196294,
+                    "heavy": 0.008098928534975751
                   },
                   "going_place_probabilities": {
                     "good": 0.0489,
-                    "yielding": 0.0486,
-                    "soft": 0.0456,
-                    "heavy": 0.0471
+                    "yielding": 0.0508,
+                    "soft": 0.0517,
+                    "heavy": 0.0455
                   }
                 }
               ],
               "going_scenarios": {
                 "good": {
                   "label": "良",
-                  "top_umaban": 12
+                  "top_umaban": 4
                 },
                 "yielding": {
                   "label": "稍重",
-                  "top_umaban": 12
+                  "top_umaban": 4
                 },
                 "soft": {
                   "label": "重",
-                  "top_umaban": 12
+                  "top_umaban": 4
                 },
                 "heavy": {
                   "label": "不良",
-                  "top_umaban": 12
+                  "top_umaban": 4
                 }
               },
               "scenario_favorite_changes": false,
-              "race_class_name": "2勝クラス",
-              "age_label": "3歳以上"
+              "race_class_name": "G1",
+              "age_label": "2歳"
             }
           ]
         },
@@ -1142,9 +389,9 @@
           "name": "阪神",
           "races": [
             {
-              "race_num": 8,
-              "generated_at": "2026-12-20T03:42:27+09:00",
-              "training_data_through": "2026-12-13",
+              "race_num": 7,
+              "generated_at": "2026-12-25T20:12:55+09:00",
+              "training_data_through": "2026-12-20",
               "model_level": "formation",
               "calibration_gamma": 1.35,
               "distance_m": 1800,
@@ -1154,275 +401,294 @@
               "simulations": 10000,
               "missing_ability_count": 0,
               "pace_label": "ミドル",
-              "pace_probability": 0.9999,
-              "expected_winning_time_sec": 111.44909739041435,
-              "predicted_early_split_mean_sec": 37.31574707205345,
+              "pace_probability": 0.9978,
+              "expected_winning_time_sec": 111.23937545281744,
+              "predicted_early_split_mean_sec": 37.227308940034256,
               "early_section_m": 600.0,
               "horses": [
                 {
-                  "umaban": 6,
-                  "name": "エアアルチーナ",
-                  "win_probability": 0.5958541353303418,
-                  "place_probability": 0.8091,
-                  "top3_probability": 0.8091,
+                  "umaban": 13,
+                  "name": "ビズロード",
+                  "win_probability": 0.2950351197910598,
+                  "place_probability": 0.5632,
+                  "top3_probability": 0.5632,
                   "going_probabilities": {
-                    "good": 0.5958541353303418,
-                    "yielding": 0.6114969341045486,
-                    "soft": 0.6237892351145494,
-                    "heavy": 0.609610575236519
+                    "good": 0.2950351197910598,
+                    "yielding": 0.30143335543791716,
+                    "soft": 0.3110749671778504,
+                    "heavy": 0.3164498954301103
                   },
                   "going_place_probabilities": {
-                    "good": 0.8091,
-                    "yielding": 0.8231,
-                    "soft": 0.8331,
-                    "heavy": 0.8204
-                  }
-                },
-                {
-                  "umaban": 11,
-                  "name": "ロードアマルフィ",
-                  "win_probability": 0.10034075346166582,
-                  "place_probability": 0.4221,
-                  "top3_probability": 0.4221,
-                  "going_probabilities": {
-                    "good": 0.10034075346166582,
-                    "yielding": 0.09900632448309053,
-                    "soft": 0.10349767148430657,
-                    "heavy": 0.09560462268926635
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.4221,
-                    "yielding": 0.4401,
-                    "soft": 0.4459,
-                    "heavy": 0.4366
-                  }
-                },
-                {
-                  "umaban": 10,
-                  "name": "ニシノジェダイ",
-                  "win_probability": 0.09238177525058752,
-                  "place_probability": 0.4145,
-                  "top3_probability": 0.4145,
-                  "going_probabilities": {
-                    "good": 0.09238177525058752,
-                    "yielding": 0.08982815294533592,
-                    "soft": 0.08572536015475167,
-                    "heavy": 0.09846345454350093
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.4145,
-                    "yielding": 0.416,
-                    "soft": 0.4187,
-                    "heavy": 0.4163
-                  }
-                },
-                {
-                  "umaban": 2,
-                  "name": "ミランド",
-                  "win_probability": 0.07775627234137324,
-                  "place_probability": 0.3763,
-                  "top3_probability": 0.3763,
-                  "going_probabilities": {
-                    "good": 0.07775627234137324,
-                    "yielding": 0.08045190792648275,
-                    "soft": 0.07021410712093208,
-                    "heavy": 0.07143385093989374
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.3763,
-                    "yielding": 0.3696,
-                    "soft": 0.3842,
-                    "heavy": 0.3735
-                  }
-                },
-                {
-                  "umaban": 12,
-                  "name": "ジーニアスバローズ",
-                  "win_probability": 0.0378160249071051,
-                  "place_probability": 0.2378,
-                  "top3_probability": 0.2378,
-                  "going_probabilities": {
-                    "good": 0.0378160249071051,
-                    "yielding": 0.035502441205079616,
-                    "soft": 0.03769203212598383,
-                    "heavy": 0.03817680399909757
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.2378,
-                    "yielding": 0.241,
-                    "soft": 0.2363,
-                    "heavy": 0.2438
-                  }
-                },
-                {
-                  "umaban": 1,
-                  "name": "セイントエルモズ",
-                  "win_probability": 0.03170779951413638,
-                  "place_probability": 0.2103,
-                  "top3_probability": 0.2103,
-                  "going_probabilities": {
-                    "good": 0.03170779951413638,
-                    "yielding": 0.025943346551162195,
-                    "soft": 0.024882287664903947,
-                    "heavy": 0.028562936305594783
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.2103,
-                    "yielding": 0.1948,
-                    "soft": 0.1979,
-                    "heavy": 0.1995
+                    "good": 0.5632,
+                    "yielding": 0.5792,
+                    "soft": 0.5883,
+                    "heavy": 0.5819
                   }
                 },
                 {
                   "umaban": 4,
-                  "name": "タリエシン",
-                  "win_probability": 0.012540596763082551,
-                  "place_probability": 0.1039,
-                  "top3_probability": 0.1039,
+                  "name": "クロノスバレット",
+                  "win_probability": 0.20681887358556733,
+                  "place_probability": 0.4966,
+                  "top3_probability": 0.4966,
                   "going_probabilities": {
-                    "good": 0.012540596763082551,
-                    "yielding": 0.010689509154576629,
-                    "soft": 0.01103048658352773,
-                    "heavy": 0.013722526923726693
+                    "good": 0.20681887358556733,
+                    "yielding": 0.2086627984269812,
+                    "soft": 0.21240858675139243,
+                    "heavy": 0.20132476859119014
                   },
                   "going_place_probabilities": {
-                    "good": 0.1039,
-                    "yielding": 0.0963,
-                    "soft": 0.0954,
-                    "heavy": 0.0981
+                    "good": 0.4966,
+                    "yielding": 0.5033,
+                    "soft": 0.5208,
+                    "heavy": 0.506
                   }
                 },
                 {
-                  "umaban": 5,
-                  "name": "マハートマーベル",
-                  "win_probability": 0.009964261874064111,
-                  "place_probability": 0.079,
-                  "top3_probability": 0.079,
+                  "umaban": 10,
+                  "name": "フランキーバローズ",
+                  "win_probability": 0.1693134750277908,
+                  "place_probability": 0.4368,
+                  "top3_probability": 0.4368,
                   "going_probabilities": {
-                    "good": 0.009964261874064111,
-                    "yielding": 0.010753982817815021,
-                    "soft": 0.009450161823204357,
-                    "heavy": 0.00785842507231653
+                    "good": 0.1693134750277908,
+                    "yielding": 0.17356697352555236,
+                    "soft": 0.1870945753353967,
+                    "heavy": 0.16722388292380472
                   },
                   "going_place_probabilities": {
-                    "good": 0.079,
-                    "yielding": 0.0813,
-                    "soft": 0.0803,
-                    "heavy": 0.0788
+                    "good": 0.4368,
+                    "yielding": 0.451,
+                    "soft": 0.4689,
+                    "heavy": 0.4477
                   }
                 },
                 {
-                  "umaban": 13,
-                  "name": "メイショウヤシマ",
-                  "win_probability": 0.009645323480271925,
-                  "place_probability": 0.0805,
-                  "top3_probability": 0.0805,
+                  "umaban": 11,
+                  "name": "ゼンエスポワール",
+                  "win_probability": 0.07498658486973828,
+                  "place_probability": 0.271,
+                  "top3_probability": 0.271,
                   "going_probabilities": {
-                    "good": 0.009645323480271925,
-                    "yielding": 0.010304791409175142,
-                    "soft": 0.008472973715456363,
-                    "heavy": 0.008765382667560164
+                    "good": 0.07498658486973828,
+                    "yielding": 0.07756033106047995,
+                    "soft": 0.06680631772856228,
+                    "heavy": 0.07352616214980054
                   },
                   "going_place_probabilities": {
-                    "good": 0.0805,
-                    "yielding": 0.0828,
-                    "soft": 0.0738,
-                    "heavy": 0.0791
-                  }
-                },
-                {
-                  "umaban": 8,
-                  "name": "ショウナンハウル",
-                  "win_probability": 0.010285869401825038,
-                  "place_probability": 0.0757,
-                  "top3_probability": 0.0757,
-                  "going_probabilities": {
-                    "good": 0.010285869401825038,
-                    "yielding": 0.006220798562049693,
-                    "soft": 0.007233784207630667,
-                    "heavy": 0.007326820717530495
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.0757,
-                    "yielding": 0.0685,
-                    "soft": 0.0621,
-                    "heavy": 0.068
+                    "good": 0.271,
+                    "yielding": 0.2736,
+                    "soft": 0.2673,
+                    "heavy": 0.2768
                   }
                 },
                 {
                   "umaban": 9,
-                  "name": "テイエムパイロット",
-                  "win_probability": 0.007491264456892413,
-                  "place_probability": 0.0701,
-                  "top3_probability": 0.0701,
+                  "name": "サンライズシュガー",
+                  "win_probability": 0.060191240373752695,
+                  "place_probability": 0.2388,
+                  "top3_probability": 0.2388,
                   "going_probabilities": {
-                    "good": 0.007491264456892413,
-                    "yielding": 0.006844439223420268,
-                    "soft": 0.00577327371835357,
-                    "heavy": 0.0070357064056527285
+                    "good": 0.060191240373752695,
+                    "yielding": 0.05747689180299291,
+                    "soft": 0.05237577580683548,
+                    "heavy": 0.05634218107487856
                   },
                   "going_place_probabilities": {
-                    "good": 0.0701,
-                    "yielding": 0.0673,
-                    "soft": 0.0612,
-                    "heavy": 0.0677
+                    "good": 0.2388,
+                    "yielding": 0.2372,
+                    "soft": 0.2325,
+                    "heavy": 0.2308
+                  }
+                },
+                {
+                  "umaban": 12,
+                  "name": "リヒトミューレ",
+                  "win_probability": 0.05096301436833639,
+                  "place_probability": 0.2152,
+                  "top3_probability": 0.2152,
+                  "going_probabilities": {
+                    "good": 0.05096301436833639,
+                    "yielding": 0.04929197096962756,
+                    "soft": 0.046994908611690984,
+                    "heavy": 0.05378109531897571
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.2152,
+                    "yielding": 0.2143,
+                    "soft": 0.2067,
+                    "heavy": 0.2247
                   }
                 },
                 {
                   "umaban": 7,
-                  "name": "フラッシング",
-                  "win_probability": 0.007313349372890102,
-                  "place_probability": 0.0596,
-                  "top3_probability": 0.0596,
+                  "name": "メイケイロゼッタ",
+                  "win_probability": 0.03163327717564506,
+                  "place_probability": 0.1609,
+                  "top3_probability": 0.1609,
                   "going_probabilities": {
-                    "good": 0.007313349372890102,
-                    "yielding": 0.006959470603591851,
-                    "soft": 0.005235018408483616,
-                    "heavy": 0.006862517203513811
+                    "good": 0.03163327717564506,
+                    "yielding": 0.029711234137563467,
+                    "soft": 0.025661955700859017,
+                    "heavy": 0.026653035592521062
                   },
                   "going_place_probabilities": {
-                    "good": 0.0596,
-                    "yielding": 0.059,
-                    "soft": 0.0531,
-                    "heavy": 0.0599
+                    "good": 0.1609,
+                    "yielding": 0.1551,
+                    "soft": 0.1495,
+                    "heavy": 0.1449
+                  }
+                },
+                {
+                  "umaban": 2,
+                  "name": "レディゴディヴァ",
+                  "win_probability": 0.024382242964114124,
+                  "place_probability": 0.1245,
+                  "top3_probability": 0.1245,
+                  "going_probabilities": {
+                    "good": 0.024382242964114124,
+                    "yielding": 0.023080262445162147,
+                    "soft": 0.0197798711696811,
+                    "heavy": 0.022234525790071166
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.1245,
+                    "yielding": 0.1198,
+                    "soft": 0.11,
+                    "heavy": 0.1157
+                  }
+                },
+                {
+                  "umaban": 1,
+                  "name": "ポッドフォルク",
+                  "win_probability": 0.023567468575048354,
+                  "place_probability": 0.1204,
+                  "top3_probability": 0.1204,
+                  "going_probabilities": {
+                    "good": 0.023567468575048354,
+                    "yielding": 0.021056604941221645,
+                    "soft": 0.021061923443167332,
+                    "heavy": 0.02392312094059405
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.1204,
+                    "yielding": 0.1145,
+                    "soft": 0.1169,
+                    "heavy": 0.121
                   }
                 },
                 {
                   "umaban": 3,
-                  "name": "クリノフィガロ",
-                  "win_probability": 0.00690257384576395,
-                  "place_probability": 0.0611,
-                  "top3_probability": 0.0611,
+                  "name": "タガノヘラクレス",
+                  "win_probability": 0.018074004311901426,
+                  "place_probability": 0.1019,
+                  "top3_probability": 0.1019,
                   "going_probabilities": {
-                    "good": 0.00690257384576395,
-                    "yielding": 0.005997901013671934,
-                    "soft": 0.007003607877916127,
-                    "heavy": 0.006576377295827288
+                    "good": 0.018074004311901426,
+                    "yielding": 0.01699474127758223,
+                    "soft": 0.017855460711613272,
+                    "heavy": 0.02075129591659719
                   },
                   "going_place_probabilities": {
-                    "good": 0.0611,
-                    "yielding": 0.0602,
-                    "soft": 0.058,
-                    "heavy": 0.0583
+                    "good": 0.1019,
+                    "yielding": 0.0996,
+                    "soft": 0.0997,
+                    "heavy": 0.101
+                  }
+                },
+                {
+                  "umaban": 6,
+                  "name": "ファーマドール",
+                  "win_probability": 0.014792313283892236,
+                  "place_probability": 0.0765,
+                  "top3_probability": 0.0765,
+                  "going_probabilities": {
+                    "good": 0.014792313283892236,
+                    "yielding": 0.013402638088591656,
+                    "soft": 0.010712595465018977,
+                    "heavy": 0.01096563557000132
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.0765,
+                    "yielding": 0.0719,
+                    "soft": 0.0656,
+                    "heavy": 0.0718
+                  }
+                },
+                {
+                  "umaban": 14,
+                  "name": "サパテアール",
+                  "win_probability": 0.012067269313179469,
+                  "place_probability": 0.0782,
+                  "top3_probability": 0.0782,
+                  "going_probabilities": {
+                    "good": 0.012067269313179469,
+                    "yielding": 0.011432320341695754,
+                    "soft": 0.010930093125264637,
+                    "heavy": 0.010600805470510462
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.0782,
+                    "yielding": 0.0713,
+                    "soft": 0.0684,
+                    "heavy": 0.0702
+                  }
+                },
+                {
+                  "umaban": 8,
+                  "name": "テイエムパイロット",
+                  "win_probability": 0.011018735595649719,
+                  "place_probability": 0.0677,
+                  "top3_probability": 0.0677,
+                  "going_probabilities": {
+                    "good": 0.011018735595649719,
+                    "yielding": 0.009759570740834002,
+                    "soft": 0.010496236710482575,
+                    "heavy": 0.009667485310164021
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.0677,
+                    "yielding": 0.0629,
+                    "soft": 0.0607,
+                    "heavy": 0.0653
+                  }
+                },
+                {
+                  "umaban": 5,
+                  "name": "メモリーグラス",
+                  "win_probability": 0.007156380764324351,
+                  "place_probability": 0.0483,
+                  "top3_probability": 0.0483,
+                  "going_probabilities": {
+                    "good": 0.007156380764324351,
+                    "yielding": 0.006570306803797897,
+                    "soft": 0.006746732262184797,
+                    "heavy": 0.006556109920780743
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.0483,
+                    "yielding": 0.0463,
+                    "soft": 0.0447,
+                    "heavy": 0.0422
                   }
                 }
               ],
               "going_scenarios": {
                 "good": {
                   "label": "良",
-                  "top_umaban": 6
+                  "top_umaban": 13
                 },
                 "yielding": {
                   "label": "稍重",
-                  "top_umaban": 6
+                  "top_umaban": 13
                 },
                 "soft": {
                   "label": "重",
-                  "top_umaban": 6
+                  "top_umaban": 13
                 },
                 "heavy": {
                   "label": "不良",
-                  "top_umaban": 6
+                  "top_umaban": 13
                 }
               },
               "scenario_favorite_changes": false,
@@ -1431,593 +697,324 @@
             },
             {
               "race_num": 9,
-              "generated_at": "2026-12-20T03:37:20+09:00",
-              "training_data_through": "2026-12-13",
+              "generated_at": "2026-12-25T20:08:51+09:00",
+              "training_data_through": "2026-12-20",
               "model_level": "base",
               "calibration_gamma": null,
               "distance_m": 1400,
               "surface": "ダート",
-              "race_name": "御影ステークス",
+              "race_name": null,
               "published_going": null,
               "simulations": 10000,
               "missing_ability_count": 0,
               "pace_label": "ミドル",
-              "pace_probability": 0.9679,
-              "expected_winning_time_sec": 82.3033362858222,
-              "predicted_early_split_mean_sec": 34.69624141693064,
-              "early_section_m": 600.0,
-              "horses": [
-                {
-                  "umaban": 4,
-                  "name": "ポートデラメール",
-                  "win_probability": 0.3028,
-                  "place_probability": 0.7028,
-                  "top3_probability": 0.7028,
-                  "going_probabilities": {
-                    "good": 0.3028,
-                    "yielding": 0.3052,
-                    "soft": 0.3238,
-                    "heavy": 0.3111
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.7028,
-                    "yielding": 0.7056,
-                    "soft": 0.7361,
-                    "heavy": 0.714
-                  }
-                },
-                {
-                  "umaban": 5,
-                  "name": "ニューオーリンズ",
-                  "win_probability": 0.2072,
-                  "place_probability": 0.6079,
-                  "top3_probability": 0.6079,
-                  "going_probabilities": {
-                    "good": 0.2072,
-                    "yielding": 0.2229,
-                    "soft": 0.2195,
-                    "heavy": 0.2122
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.6079,
-                    "yielding": 0.6212,
-                    "soft": 0.6251,
-                    "heavy": 0.607
-                  }
-                },
-                {
-                  "umaban": 2,
-                  "name": "ゴールデンカイト",
-                  "win_probability": 0.2024,
-                  "place_probability": 0.5843,
-                  "top3_probability": 0.5843,
-                  "going_probabilities": {
-                    "good": 0.2024,
-                    "yielding": 0.2015,
-                    "soft": 0.2042,
-                    "heavy": 0.196
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.5843,
-                    "yielding": 0.598,
-                    "soft": 0.6036,
-                    "heavy": 0.5947
-                  }
-                },
-                {
-                  "umaban": 10,
-                  "name": "タマモティーカップ",
-                  "win_probability": 0.0544,
-                  "place_probability": 0.2179,
-                  "top3_probability": 0.2179,
-                  "going_probabilities": {
-                    "good": 0.0544,
-                    "yielding": 0.0525,
-                    "soft": 0.0469,
-                    "heavy": 0.0498
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.2179,
-                    "yielding": 0.2117,
-                    "soft": 0.2163,
-                    "heavy": 0.2127
-                  }
-                },
-                {
-                  "umaban": 12,
-                  "name": "スーパージョック",
-                  "win_probability": 0.053,
-                  "place_probability": 0.2034,
-                  "top3_probability": 0.2034,
-                  "going_probabilities": {
-                    "good": 0.053,
-                    "yielding": 0.0473,
-                    "soft": 0.0432,
-                    "heavy": 0.0528
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.2034,
-                    "yielding": 0.1955,
-                    "soft": 0.1881,
-                    "heavy": 0.2035
-                  }
-                },
-                {
-                  "umaban": 8,
-                  "name": "カルパ",
-                  "win_probability": 0.0482,
-                  "place_probability": 0.1968,
-                  "top3_probability": 0.1968,
-                  "going_probabilities": {
-                    "good": 0.0482,
-                    "yielding": 0.0511,
-                    "soft": 0.0468,
-                    "heavy": 0.0529
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.1968,
-                    "yielding": 0.202,
-                    "soft": 0.1915,
-                    "heavy": 0.1966
-                  }
-                },
-                {
-                  "umaban": 1,
-                  "name": "ヤマニンシュラ",
-                  "win_probability": 0.0354,
-                  "place_probability": 0.1334,
-                  "top3_probability": 0.1334,
-                  "going_probabilities": {
-                    "good": 0.0354,
-                    "yielding": 0.0287,
-                    "soft": 0.0318,
-                    "heavy": 0.0314
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.1334,
-                    "yielding": 0.1248,
-                    "soft": 0.1237,
-                    "heavy": 0.1295
-                  }
-                },
-                {
-                  "umaban": 7,
-                  "name": "シゲルソロソロ",
-                  "win_probability": 0.0249,
-                  "place_probability": 0.0901,
-                  "top3_probability": 0.0901,
-                  "going_probabilities": {
-                    "good": 0.0249,
-                    "yielding": 0.0239,
-                    "soft": 0.0224,
-                    "heavy": 0.0241
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.0901,
-                    "yielding": 0.0864,
-                    "soft": 0.0816,
-                    "heavy": 0.0892
-                  }
-                },
-                {
-                  "umaban": 9,
-                  "name": "モズカトレア",
-                  "win_probability": 0.0197,
-                  "place_probability": 0.0797,
-                  "top3_probability": 0.0797,
-                  "going_probabilities": {
-                    "good": 0.0197,
-                    "yielding": 0.0186,
-                    "soft": 0.017,
-                    "heavy": 0.0214
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.0797,
-                    "yielding": 0.076,
-                    "soft": 0.0684,
-                    "heavy": 0.0802
-                  }
-                },
-                {
-                  "umaban": 6,
-                  "name": "ミルテンベルク",
-                  "win_probability": 0.0204,
-                  "place_probability": 0.0765,
-                  "top3_probability": 0.0765,
-                  "going_probabilities": {
-                    "good": 0.0204,
-                    "yielding": 0.0196,
-                    "soft": 0.0185,
-                    "heavy": 0.02
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.0765,
-                    "yielding": 0.0737,
-                    "soft": 0.0671,
-                    "heavy": 0.0739
-                  }
-                },
-                {
-                  "umaban": 3,
-                  "name": "ナスノカンゲツ",
-                  "win_probability": 0.0189,
-                  "place_probability": 0.0633,
-                  "top3_probability": 0.0633,
-                  "going_probabilities": {
-                    "good": 0.0189,
-                    "yielding": 0.0158,
-                    "soft": 0.0158,
-                    "heavy": 0.0156
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.0633,
-                    "yielding": 0.061,
-                    "soft": 0.0595,
-                    "heavy": 0.0586
-                  }
-                },
-                {
-                  "umaban": 11,
-                  "name": "ウナギノボリ",
-                  "win_probability": 0.0127,
-                  "place_probability": 0.0439,
-                  "top3_probability": 0.0439,
-                  "going_probabilities": {
-                    "good": 0.0127,
-                    "yielding": 0.0129,
-                    "soft": 0.0101,
-                    "heavy": 0.0127
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.0439,
-                    "yielding": 0.0441,
-                    "soft": 0.039,
-                    "heavy": 0.0401
-                  }
-                }
-              ],
-              "going_scenarios": {
-                "good": {
-                  "label": "良",
-                  "top_umaban": 4
-                },
-                "yielding": {
-                  "label": "稍重",
-                  "top_umaban": 4
-                },
-                "soft": {
-                  "label": "重",
-                  "top_umaban": 4
-                },
-                "heavy": {
-                  "label": "不良",
-                  "top_umaban": 4
-                }
-              },
-              "scenario_favorite_changes": false,
-              "race_class_name": "3勝クラス",
-              "age_label": "3歳以上"
-            },
-            {
-              "race_num": 10,
-              "generated_at": "2026-12-20T03:42:58+09:00",
-              "training_data_through": "2026-12-13",
-              "model_level": "formation",
-              "calibration_gamma": 1.35,
-              "distance_m": 1800,
-              "surface": "ダート",
-              "race_name": "ベテルギウスＳ",
-              "published_going": null,
-              "simulations": 10000,
-              "missing_ability_count": 0,
-              "pace_label": "ミドル",
-              "pace_probability": 0.9852,
-              "expected_winning_time_sec": 111.04595464820976,
-              "predicted_early_split_mean_sec": 37.063938707835774,
+              "pace_probability": 0.8989,
+              "expected_winning_time_sec": 82.56802303625119,
+              "predicted_early_split_mean_sec": 34.52973896014713,
               "early_section_m": 600.0,
               "horses": [
                 {
                   "umaban": 3,
-                  "name": "クインズショコラ",
-                  "win_probability": 0.19800637684672492,
-                  "place_probability": 0.4207,
-                  "top3_probability": 0.4207,
+                  "name": "ピカラ",
+                  "win_probability": 0.2042,
+                  "place_probability": 0.5574,
+                  "top3_probability": 0.5574,
                   "going_probabilities": {
-                    "good": 0.19800637684672492,
-                    "yielding": 0.2120735633305161,
-                    "soft": 0.2112500371946423,
-                    "heavy": 0.20807762105887437
+                    "good": 0.2042,
+                    "yielding": 0.2127,
+                    "soft": 0.2294,
+                    "heavy": 0.2236
                   },
                   "going_place_probabilities": {
-                    "good": 0.4207,
-                    "yielding": 0.4348,
-                    "soft": 0.4472,
-                    "heavy": 0.4361
-                  }
-                },
-                {
-                  "umaban": 14,
-                  "name": "カナルビーグル",
-                  "win_probability": 0.15800375039348613,
-                  "place_probability": 0.3621,
-                  "top3_probability": 0.3621,
-                  "going_probabilities": {
-                    "good": 0.15800375039348613,
-                    "yielding": 0.162186306045208,
-                    "soft": 0.16060525076066598,
-                    "heavy": 0.14527562425119572
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.3621,
-                    "yielding": 0.373,
-                    "soft": 0.3832,
-                    "heavy": 0.365
+                    "good": 0.5574,
+                    "yielding": 0.5727,
+                    "soft": 0.576,
+                    "heavy": 0.5623
                   }
                 },
                 {
                   "umaban": 15,
-                  "name": "ショウナンバンライ",
-                  "win_probability": 0.1277715632237635,
-                  "place_probability": 0.3258,
-                  "top3_probability": 0.3258,
+                  "name": "タイニーワンダー",
+                  "win_probability": 0.198,
+                  "place_probability": 0.5288,
+                  "top3_probability": 0.5288,
                   "going_probabilities": {
-                    "good": 0.1277715632237635,
-                    "yielding": 0.12922984855162703,
-                    "soft": 0.13078019632468063,
-                    "heavy": 0.13822080914116056
+                    "good": 0.198,
+                    "yielding": 0.2038,
+                    "soft": 0.2038,
+                    "heavy": 0.1987
                   },
                   "going_place_probabilities": {
-                    "good": 0.3258,
-                    "yielding": 0.3295,
-                    "soft": 0.3343,
-                    "heavy": 0.3397
+                    "good": 0.5288,
+                    "yielding": 0.5406,
+                    "soft": 0.5544,
+                    "heavy": 0.5423
                   }
                 },
                 {
-                  "umaban": 10,
-                  "name": "アピーリングルック",
-                  "win_probability": 0.06588449084239499,
-                  "place_probability": 0.2341,
-                  "top3_probability": 0.2341,
+                  "umaban": 14,
+                  "name": "パンサーズ",
+                  "win_probability": 0.1329,
+                  "place_probability": 0.3996,
+                  "top3_probability": 0.3996,
                   "going_probabilities": {
-                    "good": 0.06588449084239499,
-                    "yielding": 0.06771149026859882,
-                    "soft": 0.06785359619989328,
-                    "heavy": 0.073185304433637
+                    "good": 0.1329,
+                    "yielding": 0.1346,
+                    "soft": 0.1341,
+                    "heavy": 0.1323
                   },
                   "going_place_probabilities": {
-                    "good": 0.2341,
-                    "yielding": 0.2348,
-                    "soft": 0.2343,
-                    "heavy": 0.2356
+                    "good": 0.3996,
+                    "yielding": 0.4068,
+                    "soft": 0.4145,
+                    "heavy": 0.4092
                   }
                 },
                 {
-                  "umaban": 4,
-                  "name": "ハナウマビーチ",
-                  "win_probability": 0.06743603430644217,
-                  "place_probability": 0.2185,
-                  "top3_probability": 0.2185,
+                  "umaban": 9,
+                  "name": "ジェイエルキャリア",
+                  "win_probability": 0.101,
+                  "place_probability": 0.3161,
+                  "top3_probability": 0.3161,
                   "going_probabilities": {
-                    "good": 0.06743603430644217,
-                    "yielding": 0.06900212598506246,
-                    "soft": 0.06427126663847482,
-                    "heavy": 0.06614423710208742
+                    "good": 0.101,
+                    "yielding": 0.1007,
+                    "soft": 0.0966,
+                    "heavy": 0.0968
                   },
                   "going_place_probabilities": {
-                    "good": 0.2185,
-                    "yielding": 0.2222,
-                    "soft": 0.2124,
-                    "heavy": 0.2196
+                    "good": 0.3161,
+                    "yielding": 0.3198,
+                    "soft": 0.3244,
+                    "heavy": 0.3227
                   }
                 },
                 {
-                  "umaban": 8,
-                  "name": "トリポリタニア",
-                  "win_probability": 0.06652982908486171,
-                  "place_probability": 0.2224,
-                  "top3_probability": 0.2224,
+                  "umaban": 1,
+                  "name": "ポッドリプル",
+                  "win_probability": 0.067,
+                  "place_probability": 0.2381,
+                  "top3_probability": 0.2381,
                   "going_probabilities": {
-                    "good": 0.06652982908486171,
-                    "yielding": 0.059230911362353596,
-                    "soft": 0.06798246384306217,
-                    "heavy": 0.0606723841637373
+                    "good": 0.067,
+                    "yielding": 0.0658,
+                    "soft": 0.0697,
+                    "heavy": 0.0706
                   },
                   "going_place_probabilities": {
-                    "good": 0.2224,
-                    "yielding": 0.2092,
-                    "soft": 0.2214,
-                    "heavy": 0.2178
-                  }
-                },
-                {
-                  "umaban": 12,
-                  "name": "シンビリーブ",
-                  "win_probability": 0.059271352554475694,
-                  "place_probability": 0.2076,
-                  "top3_probability": 0.2076,
-                  "going_probabilities": {
-                    "good": 0.059271352554475694,
-                    "yielding": 0.06617111034138069,
-                    "soft": 0.06161794280119451,
-                    "heavy": 0.06054659968895336
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.2076,
-                    "yielding": 0.2155,
-                    "soft": 0.2068,
-                    "heavy": 0.2025
-                  }
-                },
-                {
-                  "umaban": 13,
-                  "name": "リアライズカミオン",
-                  "win_probability": 0.050183819436910415,
-                  "place_probability": 0.1813,
-                  "top3_probability": 0.1813,
-                  "going_probabilities": {
-                    "good": 0.050183819436910415,
-                    "yielding": 0.049861551007454326,
-                    "soft": 0.04821327843522577,
-                    "heavy": 0.051190312567376745
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.1813,
-                    "yielding": 0.1811,
-                    "soft": 0.1803,
-                    "heavy": 0.1776
+                    "good": 0.2381,
+                    "yielding": 0.2362,
+                    "soft": 0.2314,
+                    "heavy": 0.2318
                   }
                 },
                 {
                   "umaban": 6,
-                  "name": "ゴールデンクラウド",
-                  "win_probability": 0.04590845919383216,
-                  "place_probability": 0.1656,
-                  "top3_probability": 0.1656,
+                  "name": "ペルセア",
+                  "win_probability": 0.0602,
+                  "place_probability": 0.2011,
+                  "top3_probability": 0.2011,
                   "going_probabilities": {
-                    "good": 0.04590845919383216,
-                    "yielding": 0.04423935406191283,
-                    "soft": 0.045289052987569876,
-                    "heavy": 0.04329297909683037
+                    "good": 0.0602,
+                    "yielding": 0.0582,
+                    "soft": 0.0604,
+                    "heavy": 0.0617
                   },
                   "going_place_probabilities": {
-                    "good": 0.1656,
-                    "yielding": 0.1616,
-                    "soft": 0.1608,
-                    "heavy": 0.1589
+                    "good": 0.2011,
+                    "yielding": 0.1995,
+                    "soft": 0.1998,
+                    "heavy": 0.2011
                   }
                 },
                 {
-                  "umaban": 16,
-                  "name": "サイモンシュバリエ",
-                  "win_probability": 0.033924130902576885,
-                  "place_probability": 0.1177,
-                  "top3_probability": 0.1177,
+                  "umaban": 8,
+                  "name": "ペプチドレオン",
+                  "win_probability": 0.0408,
+                  "place_probability": 0.1344,
+                  "top3_probability": 0.1344,
                   "going_probabilities": {
-                    "good": 0.033924130902576885,
-                    "yielding": 0.025858038687471968,
-                    "soft": 0.02850529710566278,
-                    "heavy": 0.030696345163801625
+                    "good": 0.0408,
+                    "yielding": 0.0391,
+                    "soft": 0.0351,
+                    "heavy": 0.0366
                   },
                   "going_place_probabilities": {
-                    "good": 0.1177,
-                    "yielding": 0.1154,
-                    "soft": 0.1161,
+                    "good": 0.1344,
+                    "yielding": 0.1313,
+                    "soft": 0.1285,
+                    "heavy": 0.1324
+                  }
+                },
+                {
+                  "umaban": 11,
+                  "name": "タガノアンファン",
+                  "win_probability": 0.0387,
+                  "place_probability": 0.1249,
+                  "top3_probability": 0.1249,
+                  "going_probabilities": {
+                    "good": 0.0387,
+                    "yielding": 0.036,
+                    "soft": 0.0314,
+                    "heavy": 0.0331
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.1249,
+                    "yielding": 0.1213,
+                    "soft": 0.1153,
+                    "heavy": 0.1197
+                  }
+                },
+                {
+                  "umaban": 13,
+                  "name": "ヴィエントデコラ",
+                  "win_probability": 0.0353,
+                  "place_probability": 0.1174,
+                  "top3_probability": 0.1174,
+                  "going_probabilities": {
+                    "good": 0.0353,
+                    "yielding": 0.0343,
+                    "soft": 0.0334,
+                    "heavy": 0.0346
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.1174,
+                    "yielding": 0.1129,
+                    "soft": 0.1106,
                     "heavy": 0.115
                   }
                 },
                 {
-                  "umaban": 9,
-                  "name": "マイノワール",
-                  "win_probability": 0.03209232656815057,
-                  "place_probability": 0.1284,
-                  "top3_probability": 0.1284,
-                  "going_probabilities": {
-                    "good": 0.03209232656815057,
-                    "yielding": 0.028808750630880817,
-                    "soft": 0.028402451826797768,
-                    "heavy": 0.030907423694457894
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.1284,
-                    "yielding": 0.1225,
-                    "soft": 0.1215,
-                    "heavy": 0.1252
-                  }
-                },
-                {
-                  "umaban": 11,
-                  "name": "ミッキーヌチバナ",
-                  "win_probability": 0.03187856281665852,
-                  "place_probability": 0.1289,
-                  "top3_probability": 0.1289,
-                  "going_probabilities": {
-                    "good": 0.03187856281665852,
-                    "yielding": 0.02849969842946377,
-                    "soft": 0.028711276368586388,
-                    "heavy": 0.028296261092699834
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.1289,
-                    "yielding": 0.1227,
-                    "soft": 0.1227,
-                    "heavy": 0.1206
-                  }
-                },
-                {
-                  "umaban": 1,
-                  "name": "ヴァンヤール",
-                  "win_probability": 0.02188475578712167,
-                  "place_probability": 0.09,
-                  "top3_probability": 0.09,
-                  "going_probabilities": {
-                    "good": 0.02188475578712167,
-                    "yielding": 0.018082305584979873,
-                    "soft": 0.019751017326317153,
-                    "heavy": 0.02218710679705109
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.09,
-                    "yielding": 0.0832,
-                    "soft": 0.081,
-                    "heavy": 0.0933
-                  }
-                },
-                {
-                  "umaban": 2,
-                  "name": "ソーニーイシュー",
-                  "win_probability": 0.017825579803590265,
-                  "place_probability": 0.0872,
-                  "top3_probability": 0.0872,
-                  "going_probabilities": {
-                    "good": 0.017825579803590265,
-                    "yielding": 0.017626672879871026,
-                    "soft": 0.017267740443224947,
-                    "heavy": 0.018585115708376718
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.0872,
-                    "yielding": 0.0855,
-                    "soft": 0.0786,
-                    "heavy": 0.0865
-                  }
-                },
-                {
                   "umaban": 5,
-                  "name": "キングスコール",
-                  "win_probability": 0.014775730627642808,
-                  "place_probability": 0.0669,
-                  "top3_probability": 0.0669,
+                  "name": "セルジュバローズ",
+                  "win_probability": 0.0332,
+                  "place_probability": 0.0924,
+                  "top3_probability": 0.0924,
                   "going_probabilities": {
-                    "good": 0.014775730627642808,
-                    "yielding": 0.012740437715808777,
-                    "soft": 0.012079443194680323,
-                    "heavy": 0.013597173760469051
+                    "good": 0.0332,
+                    "yielding": 0.0317,
+                    "soft": 0.0234,
+                    "heavy": 0.0247
                   },
                   "going_place_probabilities": {
-                    "good": 0.0669,
-                    "yielding": 0.0667,
-                    "soft": 0.0615,
-                    "heavy": 0.0627
+                    "good": 0.0924,
+                    "yielding": 0.0869,
+                    "soft": 0.0787,
+                    "heavy": 0.0809
+                  }
+                },
+                {
+                  "umaban": 4,
+                  "name": "スターオブロンドン",
+                  "win_probability": 0.0223,
+                  "place_probability": 0.0687,
+                  "top3_probability": 0.0687,
+                  "going_probabilities": {
+                    "good": 0.0223,
+                    "yielding": 0.0214,
+                    "soft": 0.0189,
+                    "heavy": 0.02
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.0687,
+                    "yielding": 0.0637,
+                    "soft": 0.0612,
+                    "heavy": 0.0646
                   }
                 },
                 {
                   "umaban": 7,
-                  "name": "ベルウェザー",
-                  "win_probability": 0.008623237611367636,
-                  "place_probability": 0.0428,
-                  "top3_probability": 0.0428,
+                  "name": "ダノンモンテローザ",
+                  "win_probability": 0.0189,
+                  "place_probability": 0.0668,
+                  "top3_probability": 0.0668,
                   "going_probabilities": {
-                    "good": 0.008623237611367636,
-                    "yielding": 0.008677835117409953,
-                    "soft": 0.007419688549321391,
-                    "heavy": 0.009124702279290907
+                    "good": 0.0189,
+                    "yielding": 0.0176,
+                    "soft": 0.0178,
+                    "heavy": 0.0189
                   },
                   "going_place_probabilities": {
-                    "good": 0.0428,
-                    "yielding": 0.0423,
-                    "soft": 0.0379,
-                    "heavy": 0.0439
+                    "good": 0.0668,
+                    "yielding": 0.0638,
+                    "soft": 0.067,
+                    "heavy": 0.0712
+                  }
+                },
+                {
+                  "umaban": 12,
+                  "name": "ワーズワース",
+                  "win_probability": 0.0183,
+                  "place_probability": 0.0556,
+                  "top3_probability": 0.0556,
+                  "going_probabilities": {
+                    "good": 0.0183,
+                    "yielding": 0.0172,
+                    "soft": 0.0166,
+                    "heavy": 0.0174
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.0556,
+                    "yielding": 0.053,
+                    "soft": 0.0525,
+                    "heavy": 0.0545
+                  }
+                },
+                {
+                  "umaban": 2,
+                  "name": "ラヴオントップ",
+                  "win_probability": 0.0112,
+                  "place_probability": 0.0357,
+                  "top3_probability": 0.0357,
+                  "going_probabilities": {
+                    "good": 0.0112,
+                    "yielding": 0.0108,
+                    "soft": 0.0127,
+                    "heavy": 0.0132
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.0357,
+                    "yielding": 0.0324,
+                    "soft": 0.0358,
+                    "heavy": 0.0387
+                  }
+                },
+                {
+                  "umaban": 16,
+                  "name": "ヴォルスター",
+                  "win_probability": 0.0105,
+                  "place_probability": 0.0347,
+                  "top3_probability": 0.0347,
+                  "going_probabilities": {
+                    "good": 0.0105,
+                    "yielding": 0.0091,
+                    "soft": 0.0093,
+                    "heavy": 0.01
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.0347,
+                    "yielding": 0.0323,
+                    "soft": 0.0282,
+                    "heavy": 0.0304
+                  }
+                },
+                {
+                  "umaban": 10,
+                  "name": "グルーヴィーオン",
+                  "win_probability": 0.0075,
+                  "place_probability": 0.0283,
+                  "top3_probability": 0.0283,
+                  "going_probabilities": {
+                    "good": 0.0075,
+                    "yielding": 0.007,
+                    "soft": 0.0074,
+                    "heavy": 0.0078
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.0283,
+                    "yielding": 0.0268,
+                    "soft": 0.0217,
+                    "heavy": 0.0232
                   }
                 }
               ],
@@ -2040,773 +1037,583 @@
                 }
               },
               "scenario_favorite_changes": false,
-              "race_class_name": "リステッド",
+              "race_class_name": "2勝クラス",
               "age_label": "3歳以上"
             },
             {
-              "race_num": 11,
-              "generated_at": "2026-12-20T03:48:36+09:00",
-              "training_data_through": "2026-12-13",
-              "model_level": "pace",
-              "calibration_gamma": 1.35,
-              "distance_m": 1600,
-              "surface": "芝",
-              "race_name": "朝日フューチュリティ",
-              "published_going": null,
-              "simulations": 10000,
-              "missing_ability_count": 0,
-              "pace_label": "ハイ",
-              "pace_probability": 0.5081,
-              "expected_winning_time_sec": 91.48225451415743,
-              "predicted_early_split_mean_sec": 34.550982111840554,
-              "early_section_m": 600.0,
-              "horses": [
-                {
-                  "umaban": 14,
-                  "name": "ボーデコール",
-                  "win_probability": 0.16495514961149177,
-                  "place_probability": 0.4032,
-                  "top3_probability": 0.4032,
-                  "going_probabilities": {
-                    "good": 0.16495514961149177,
-                    "yielding": 0.17971413389202498,
-                    "soft": 0.17759503693691384,
-                    "heavy": 0.17610350825847937
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.4032,
-                    "yielding": 0.4095,
-                    "soft": 0.4145,
-                    "heavy": 0.42
-                  }
-                },
-                {
-                  "umaban": 9,
-                  "name": "カレンハウ",
-                  "win_probability": 0.16103176701865074,
-                  "place_probability": 0.395,
-                  "top3_probability": 0.395,
-                  "going_probabilities": {
-                    "good": 0.16103176701865074,
-                    "yielding": 0.15959366920957926,
-                    "soft": 0.17281682700219622,
-                    "heavy": 0.16555488387221465
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.395,
-                    "yielding": 0.404,
-                    "soft": 0.4102,
-                    "heavy": 0.4068
-                  }
-                },
-                {
-                  "umaban": 17,
-                  "name": "レッチュベルク",
-                  "win_probability": 0.1727087044181809,
-                  "place_probability": 0.3946,
-                  "top3_probability": 0.3946,
-                  "going_probabilities": {
-                    "good": 0.1727087044181809,
-                    "yielding": 0.16612209845581552,
-                    "soft": 0.17248854377180076,
-                    "heavy": 0.1716327250104082
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.3946,
-                    "yielding": 0.3893,
-                    "soft": 0.3963,
-                    "heavy": 0.3959
-                  }
-                },
-                {
-                  "umaban": 10,
-                  "name": "トウシンマジック",
-                  "win_probability": 0.08293405547505493,
-                  "place_probability": 0.2481,
-                  "top3_probability": 0.2481,
-                  "going_probabilities": {
-                    "good": 0.08293405547505493,
-                    "yielding": 0.0814127116552934,
-                    "soft": 0.08145672937057516,
-                    "heavy": 0.07883307308506979
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.2481,
-                    "yielding": 0.24,
-                    "soft": 0.2397,
-                    "heavy": 0.2489
-                  }
-                },
-                {
-                  "umaban": 13,
-                  "name": "シェフザーデ",
-                  "win_probability": 0.07857382101010503,
-                  "place_probability": 0.2394,
-                  "top3_probability": 0.2394,
-                  "going_probabilities": {
-                    "good": 0.07857382101010503,
-                    "yielding": 0.07748333215571696,
-                    "soft": 0.07504000612586464,
-                    "heavy": 0.07441473272347517
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.2394,
-                    "yielding": 0.2442,
-                    "soft": 0.2387,
-                    "heavy": 0.2347
-                  }
-                },
-                {
-                  "umaban": 12,
-                  "name": "ラスゲアード",
-                  "win_probability": 0.06990933815492964,
-                  "place_probability": 0.2245,
-                  "top3_probability": 0.2245,
-                  "going_probabilities": {
-                    "good": 0.06990933815492964,
-                    "yielding": 0.0660064211880555,
-                    "soft": 0.06683034615384803,
-                    "heavy": 0.06565237657233691
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.2245,
-                    "yielding": 0.2155,
-                    "soft": 0.218,
-                    "heavy": 0.2107
-                  }
-                },
-                {
-                  "umaban": 2,
-                  "name": "ブルージェイ",
-                  "win_probability": 0.05987003726068965,
-                  "place_probability": 0.1929,
-                  "top3_probability": 0.1929,
-                  "going_probabilities": {
-                    "good": 0.05987003726068965,
-                    "yielding": 0.05477980109754675,
-                    "soft": 0.0597454450694855,
-                    "heavy": 0.05867795915010768
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.1929,
-                    "yielding": 0.1973,
-                    "soft": 0.2085,
-                    "heavy": 0.198
-                  }
-                },
-                {
-                  "umaban": 11,
-                  "name": "ブラッドバローズ",
-                  "win_probability": 0.036025689521500905,
-                  "place_probability": 0.1454,
-                  "top3_probability": 0.1454,
-                  "going_probabilities": {
-                    "good": 0.036025689521500905,
-                    "yielding": 0.04215576087792978,
-                    "soft": 0.03802930246998948,
-                    "heavy": 0.040756392923375705
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.1454,
-                    "yielding": 0.1531,
-                    "soft": 0.157,
-                    "heavy": 0.1453
-                  }
-                },
-                {
-                  "umaban": 4,
-                  "name": "サトノハクマイ",
-                  "win_probability": 0.03470565751667699,
-                  "place_probability": 0.1295,
-                  "top3_probability": 0.1295,
-                  "going_probabilities": {
-                    "good": 0.03470565751667699,
-                    "yielding": 0.03453166707027791,
-                    "soft": 0.034308471210149086,
-                    "heavy": 0.033330219711376244
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.1295,
-                    "yielding": 0.1347,
-                    "soft": 0.1331,
-                    "heavy": 0.131
-                  }
-                },
-                {
-                  "umaban": 5,
-                  "name": "ブレイクソロ",
-                  "win_probability": 0.031142772102320613,
-                  "place_probability": 0.1179,
-                  "top3_probability": 0.1179,
-                  "going_probabilities": {
-                    "good": 0.031142772102320613,
-                    "yielding": 0.02908328803420898,
-                    "soft": 0.02758540654506516,
-                    "heavy": 0.02867222692821339
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.1179,
-                    "yielding": 0.1188,
-                    "soft": 0.1134,
-                    "heavy": 0.1211
-                  }
-                },
-                {
-                  "umaban": 18,
-                  "name": "ディープリメンバー",
-                  "win_probability": 0.02284579173952025,
-                  "place_probability": 0.1054,
-                  "top3_probability": 0.1054,
-                  "going_probabilities": {
-                    "good": 0.02284579173952025,
-                    "yielding": 0.027322310305030816,
-                    "soft": 0.0227070953362212,
-                    "heavy": 0.025906410071648213
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.1054,
-                    "yielding": 0.106,
-                    "soft": 0.0992,
-                    "heavy": 0.1046
-                  }
-                },
-                {
-                  "umaban": 8,
-                  "name": "イッペイ",
-                  "win_probability": 0.01798421347463455,
-                  "place_probability": 0.0874,
-                  "top3_probability": 0.0874,
-                  "going_probabilities": {
-                    "good": 0.01798421347463455,
-                    "yielding": 0.01795064979780386,
-                    "soft": 0.016193712193519953,
-                    "heavy": 0.018535127760622383
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.0874,
-                    "yielding": 0.0834,
-                    "soft": 0.08,
-                    "heavy": 0.0793
-                  }
-                },
-                {
-                  "umaban": 1,
-                  "name": "ニシノフランケン",
-                  "win_probability": 0.016523120704806053,
-                  "place_probability": 0.0735,
-                  "top3_probability": 0.0735,
-                  "going_probabilities": {
-                    "good": 0.016523120704806053,
-                    "yielding": 0.01550854725983271,
-                    "soft": 0.01341660444387792,
-                    "heavy": 0.016796315597722107
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.0735,
-                    "yielding": 0.0688,
-                    "soft": 0.0654,
-                    "heavy": 0.0732
-                  }
-                },
-                {
-                  "umaban": 15,
-                  "name": "ホウキフジ",
-                  "win_probability": 0.01242629566344279,
-                  "place_probability": 0.0564,
-                  "top3_probability": 0.0564,
-                  "going_probabilities": {
-                    "good": 0.01242629566344279,
-                    "yielding": 0.01157330171001234,
-                    "soft": 0.0105423058978024,
-                    "heavy": 0.010004588984162482
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.0564,
-                    "yielding": 0.0547,
-                    "soft": 0.0519,
-                    "heavy": 0.0536
-                  }
-                },
-                {
-                  "umaban": 6,
-                  "name": "ロンドンガーズ",
-                  "win_probability": 0.012258834881930155,
-                  "place_probability": 0.055,
-                  "top3_probability": 0.055,
-                  "going_probabilities": {
-                    "good": 0.012258834881930155,
-                    "yielding": 0.012152603237538062,
-                    "soft": 0.011102646093335396,
-                    "heavy": 0.011288615247456632
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.055,
-                    "yielding": 0.0554,
-                    "soft": 0.0547,
-                    "heavy": 0.0553
-                  }
-                },
-                {
-                  "umaban": 7,
-                  "name": "ティフォシ",
-                  "win_probability": 0.011512632039958977,
-                  "place_probability": 0.0485,
-                  "top3_probability": 0.0485,
-                  "going_probabilities": {
-                    "good": 0.011512632039958977,
-                    "yielding": 0.009254540204302771,
-                    "soft": 0.008229728048424648,
-                    "heavy": 0.00815704586451631
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.0485,
-                    "yielding": 0.045,
-                    "soft": 0.0428,
-                    "heavy": 0.0426
-                  }
-                },
-                {
-                  "umaban": 3,
-                  "name": "レゾルーティオ",
-                  "win_probability": 0.008427027056560355,
-                  "place_probability": 0.0465,
-                  "top3_probability": 0.0465,
-                  "going_probabilities": {
-                    "good": 0.008427027056560355,
-                    "yielding": 0.009410077056600566,
-                    "soft": 0.007492970144403922,
-                    "heavy": 0.009689954512630185
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.0465,
-                    "yielding": 0.0462,
-                    "soft": 0.0473,
-                    "heavy": 0.0442
-                  }
-                },
-                {
-                  "umaban": 16,
-                  "name": "レッドレヴェリー",
-                  "win_probability": 0.0061650923495456655,
-                  "place_probability": 0.0368,
-                  "top3_probability": 0.0368,
-                  "going_probabilities": {
-                    "good": 0.0061650923495456655,
-                    "yielding": 0.005945086792429817,
-                    "soft": 0.004418823186526706,
-                    "heavy": 0.005993843726184638
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.0368,
-                    "yielding": 0.0341,
-                    "soft": 0.0293,
-                    "heavy": 0.0348
-                  }
-                }
-              ],
-              "going_scenarios": {
-                "good": {
-                  "label": "良",
-                  "top_umaban": 17
-                },
-                "yielding": {
-                  "label": "稍重",
-                  "top_umaban": 14
-                },
-                "soft": {
-                  "label": "重",
-                  "top_umaban": 14
-                },
-                "heavy": {
-                  "label": "不良",
-                  "top_umaban": 14
-                }
-              },
-              "scenario_favorite_changes": true,
-              "race_class_name": "G1",
-              "age_label": "2歳"
-            },
-            {
-              "race_num": 12,
-              "generated_at": "2026-12-20T03:43:29+09:00",
-              "training_data_through": "2026-12-13",
+              "race_num": 10,
+              "generated_at": "2026-12-25T20:13:26+09:00",
+              "training_data_through": "2026-12-20",
               "model_level": "formation",
               "calibration_gamma": 1.35,
-              "distance_m": 1400,
-              "surface": "芝",
-              "race_name": "六甲アイランドＳ",
+              "distance_m": 1800,
+              "surface": "ダート",
+              "race_name": "摩耶ステークス",
               "published_going": null,
               "simulations": 10000,
               "missing_ability_count": 0,
               "pace_label": "ミドル",
-              "pace_probability": 0.9875,
-              "expected_winning_time_sec": 79.42491527052938,
-              "predicted_early_split_mean_sec": 33.873397758560635,
+              "pace_probability": 0.8134,
+              "expected_winning_time_sec": 111.2987439668897,
+              "predicted_early_split_mean_sec": 37.39969102482877,
               "early_section_m": 600.0,
               "horses": [
                 {
-                  "umaban": 16,
-                  "name": "アンダースコア",
-                  "win_probability": 0.17205107820259732,
-                  "place_probability": 0.3714,
-                  "top3_probability": 0.3714,
-                  "going_probabilities": {
-                    "good": 0.17205107820259732,
-                    "yielding": 0.18367865661470378,
-                    "soft": 0.1937006691136517,
-                    "heavy": 0.17415900777154175
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.3714,
-                    "yielding": 0.3907,
-                    "soft": 0.4009,
-                    "heavy": 0.3865
-                  }
-                },
-                {
-                  "umaban": 18,
-                  "name": "ポペット",
-                  "win_probability": 0.1079754358269204,
-                  "place_probability": 0.2743,
-                  "top3_probability": 0.2743,
-                  "going_probabilities": {
-                    "good": 0.1079754358269204,
-                    "yielding": 0.12127776032158456,
-                    "soft": 0.10610111904845487,
-                    "heavy": 0.12036344145907137
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.2743,
-                    "yielding": 0.2909,
-                    "soft": 0.2731,
-                    "heavy": 0.2876
-                  }
-                },
-                {
-                  "umaban": 15,
-                  "name": "グーテンベルク",
-                  "win_probability": 0.11458300831254277,
-                  "place_probability": 0.2977,
-                  "top3_probability": 0.2977,
-                  "going_probabilities": {
-                    "good": 0.11458300831254277,
-                    "yielding": 0.11110126330733751,
-                    "soft": 0.1145944311731708,
-                    "heavy": 0.11156092005022376
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.2977,
-                    "yielding": 0.2997,
-                    "soft": 0.3008,
-                    "heavy": 0.3029
-                  }
-                },
-                {
-                  "umaban": 11,
-                  "name": "レッドキングリー",
-                  "win_probability": 0.09169579391887352,
-                  "place_probability": 0.265,
-                  "top3_probability": 0.265,
-                  "going_probabilities": {
-                    "good": 0.09169579391887352,
-                    "yielding": 0.09262933016541541,
-                    "soft": 0.0960207697410766,
-                    "heavy": 0.09070468786789279
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.265,
-                    "yielding": 0.2639,
-                    "soft": 0.2786,
-                    "heavy": 0.2609
-                  }
-                },
-                {
-                  "umaban": 12,
-                  "name": "エルハーベン",
-                  "win_probability": 0.06708961964904772,
-                  "place_probability": 0.2145,
-                  "top3_probability": 0.2145,
-                  "going_probabilities": {
-                    "good": 0.06708961964904772,
-                    "yielding": 0.07728046011810819,
-                    "soft": 0.07406586810970246,
-                    "heavy": 0.07431138220254957
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.2145,
-                    "yielding": 0.2209,
-                    "soft": 0.2275,
-                    "heavy": 0.2225
-                  }
-                },
-                {
-                  "umaban": 14,
-                  "name": "スカイハイ",
-                  "win_probability": 0.07212390432701994,
-                  "place_probability": 0.225,
-                  "top3_probability": 0.225,
-                  "going_probabilities": {
-                    "good": 0.07212390432701994,
-                    "yielding": 0.07042562594975466,
-                    "soft": 0.07722910031045452,
-                    "heavy": 0.07541440079339873
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.225,
-                    "yielding": 0.2253,
-                    "soft": 0.2279,
-                    "heavy": 0.2166
-                  }
-                },
-                {
-                  "umaban": 2,
-                  "name": "ジョヴィアン",
-                  "win_probability": 0.06641660726176005,
-                  "place_probability": 0.1993,
-                  "top3_probability": 0.1993,
-                  "going_probabilities": {
-                    "good": 0.06641660726176005,
-                    "yielding": 0.06033245035246793,
-                    "soft": 0.06651042942995251,
-                    "heavy": 0.06738035004120066
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.1993,
-                    "yielding": 0.1932,
-                    "soft": 0.1986,
-                    "heavy": 0.2057
-                  }
-                },
-                {
                   "umaban": 9,
-                  "name": "スライビングロード",
-                  "win_probability": 0.051191333400374156,
-                  "place_probability": 0.1696,
-                  "top3_probability": 0.1696,
+                  "name": "ジャイアンバローズ",
+                  "win_probability": 0.28497622538522555,
+                  "place_probability": 0.575,
+                  "top3_probability": 0.575,
                   "going_probabilities": {
-                    "good": 0.051191333400374156,
-                    "yielding": 0.040973939567781045,
-                    "soft": 0.0413871986501557,
-                    "heavy": 0.045634068258663896
+                    "good": 0.28497622538522555,
+                    "yielding": 0.2890319270877006,
+                    "soft": 0.2902777524363315,
+                    "heavy": 0.28229180097661033
                   },
                   "going_place_probabilities": {
-                    "good": 0.1696,
-                    "yielding": 0.1598,
-                    "soft": 0.1559,
-                    "heavy": 0.1641
-                  }
-                },
-                {
-                  "umaban": 5,
-                  "name": "ホウオウシェリー",
-                  "win_probability": 0.04758145711604976,
-                  "place_probability": 0.1544,
-                  "top3_probability": 0.1544,
-                  "going_probabilities": {
-                    "good": 0.04758145711604976,
-                    "yielding": 0.04514596856141425,
-                    "soft": 0.045315384587505066,
-                    "heavy": 0.04382445431320572
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.1544,
-                    "yielding": 0.1524,
-                    "soft": 0.1538,
-                    "heavy": 0.1557
-                  }
-                },
-                {
-                  "umaban": 4,
-                  "name": "ガンマジーティーピ",
-                  "win_probability": 0.029867055256329274,
-                  "place_probability": 0.1232,
-                  "top3_probability": 0.1232,
-                  "going_probabilities": {
-                    "good": 0.029867055256329274,
-                    "yielding": 0.03429942630003053,
-                    "soft": 0.028573561864682816,
-                    "heavy": 0.032381210179111185
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.1232,
-                    "yielding": 0.1235,
-                    "soft": 0.1177,
-                    "heavy": 0.117
-                  }
-                },
-                {
-                  "umaban": 7,
-                  "name": "レッドアトレーヴ",
-                  "win_probability": 0.031185702263888233,
-                  "place_probability": 0.1218,
-                  "top3_probability": 0.1218,
-                  "going_probabilities": {
-                    "good": 0.031185702263888233,
-                    "yielding": 0.03351505185603768,
-                    "soft": 0.030513539803228396,
-                    "heavy": 0.03149677132798516
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.1218,
-                    "yielding": 0.1198,
-                    "soft": 0.1179,
-                    "heavy": 0.1232
-                  }
-                },
-                {
-                  "umaban": 13,
-                  "name": "ドゥカート",
-                  "win_probability": 0.03263072405256025,
-                  "place_probability": 0.1132,
-                  "top3_probability": 0.1132,
-                  "going_probabilities": {
-                    "good": 0.03263072405256025,
-                    "yielding": 0.025523686751395044,
-                    "soft": 0.026039343145515124,
-                    "heavy": 0.026749053493917953
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.1132,
-                    "yielding": 0.1088,
-                    "soft": 0.1074,
-                    "heavy": 0.1077
-                  }
-                },
-                {
-                  "umaban": 3,
-                  "name": "チューラワンサ",
-                  "win_probability": 0.030195329975688984,
-                  "place_probability": 0.114,
-                  "top3_probability": 0.114,
-                  "going_probabilities": {
-                    "good": 0.030195329975688984,
-                    "yielding": 0.028160029900977494,
-                    "soft": 0.02782813248633784,
-                    "heavy": 0.03193819701574547
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.114,
-                    "yielding": 0.1124,
-                    "soft": 0.1116,
-                    "heavy": 0.1143
-                  }
-                },
-                {
-                  "umaban": 17,
-                  "name": "エマヌエーレ",
-                  "win_probability": 0.022788523319347265,
-                  "place_probability": 0.0822,
-                  "top3_probability": 0.0822,
-                  "going_probabilities": {
-                    "good": 0.022788523319347265,
-                    "yielding": 0.016351383572266998,
-                    "soft": 0.017025193365822002,
-                    "heavy": 0.017711849208656597
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.0822,
-                    "yielding": 0.0719,
-                    "soft": 0.0726,
-                    "heavy": 0.0715
-                  }
-                },
-                {
-                  "umaban": 1,
-                  "name": "フォルテム",
-                  "win_probability": 0.02008195306803218,
-                  "place_probability": 0.0844,
-                  "top3_probability": 0.0844,
-                  "going_probabilities": {
-                    "good": 0.02008195306803218,
-                    "yielding": 0.020166758094014022,
-                    "soft": 0.01600557470013559,
-                    "heavy": 0.016769646974303033
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.0844,
-                    "yielding": 0.082,
-                    "soft": 0.0756,
-                    "heavy": 0.0765
-                  }
-                },
-                {
-                  "umaban": 8,
-                  "name": "エヴァンスウィート",
-                  "win_probability": 0.01737191509218124,
-                  "place_probability": 0.0732,
-                  "top3_probability": 0.0732,
-                  "going_probabilities": {
-                    "good": 0.01737191509218124,
-                    "yielding": 0.015339475904419983,
-                    "soft": 0.013839199603672718,
-                    "heavy": 0.015748868217463456
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.0732,
-                    "yielding": 0.0745,
-                    "soft": 0.0645,
-                    "heavy": 0.0676
-                  }
-                },
-                {
-                  "umaban": 10,
-                  "name": "マテンロウサン",
-                  "win_probability": 0.012017659853311213,
-                  "place_probability": 0.0562,
-                  "top3_probability": 0.0562,
-                  "going_probabilities": {
-                    "good": 0.012017659853311213,
-                    "yielding": 0.01113082119124289,
-                    "soft": 0.01366240467529062,
-                    "heavy": 0.012011482467954837
-                  },
-                  "going_place_probabilities": {
-                    "good": 0.0562,
-                    "yielding": 0.0555,
-                    "soft": 0.0582,
-                    "heavy": 0.0593
+                    "good": 0.575,
+                    "yielding": 0.5903,
+                    "soft": 0.5954,
+                    "heavy": 0.5802
                   }
                 },
                 {
                   "umaban": 6,
-                  "name": "ヨウシタンレイ",
-                  "win_probability": 0.013152899103475797,
-                  "place_probability": 0.0606,
-                  "top3_probability": 0.0606,
+                  "name": "タガノアバンドーネ",
+                  "win_probability": 0.1884460096050987,
+                  "place_probability": 0.4845,
+                  "top3_probability": 0.4845,
                   "going_probabilities": {
-                    "good": 0.013152899103475797,
-                    "yielding": 0.01266791147104801,
-                    "soft": 0.011588080191190685,
-                    "heavy": 0.011840208357114027
+                    "good": 0.1884460096050987,
+                    "yielding": 0.1901627010944495,
+                    "soft": 0.1900942952562859,
+                    "heavy": 0.1847797294994814
                   },
                   "going_place_probabilities": {
-                    "good": 0.0606,
-                    "yielding": 0.0548,
-                    "soft": 0.0574,
-                    "heavy": 0.0604
+                    "good": 0.4845,
+                    "yielding": 0.4971,
+                    "soft": 0.498,
+                    "heavy": 0.4901
+                  }
+                },
+                {
+                  "umaban": 4,
+                  "name": "タガノアニマシオン",
+                  "win_probability": 0.1857730369312996,
+                  "place_probability": 0.4928,
+                  "top3_probability": 0.4928,
+                  "going_probabilities": {
+                    "good": 0.1857730369312996,
+                    "yielding": 0.18705308832836667,
+                    "soft": 0.18905964301750064,
+                    "heavy": 0.18670802992892388
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.4928,
+                    "yielding": 0.5028,
+                    "soft": 0.5099,
+                    "heavy": 0.5051
+                  }
+                },
+                {
+                  "umaban": 5,
+                  "name": "ルクスフレンジー",
+                  "win_probability": 0.12038776621567308,
+                  "place_probability": 0.4007,
+                  "top3_probability": 0.4007,
+                  "going_probabilities": {
+                    "good": 0.12038776621567308,
+                    "yielding": 0.12329121378315534,
+                    "soft": 0.12092238157576136,
+                    "heavy": 0.12277219565227301
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.4007,
+                    "yielding": 0.4065,
+                    "soft": 0.4027,
+                    "heavy": 0.398
+                  }
+                },
+                {
+                  "umaban": 11,
+                  "name": "レッドイステル",
+                  "win_probability": 0.09133604385041293,
+                  "place_probability": 0.3286,
+                  "top3_probability": 0.3286,
+                  "going_probabilities": {
+                    "good": 0.09133604385041293,
+                    "yielding": 0.08816977494454484,
+                    "soft": 0.09010336651995211,
+                    "heavy": 0.09204849511808721
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.3286,
+                    "yielding": 0.3234,
+                    "soft": 0.3286,
+                    "heavy": 0.3216
+                  }
+                },
+                {
+                  "umaban": 2,
+                  "name": "インザモーメント",
+                  "win_probability": 0.04337230959814107,
+                  "place_probability": 0.2146,
+                  "top3_probability": 0.2146,
+                  "going_probabilities": {
+                    "good": 0.04337230959814107,
+                    "yielding": 0.04318674238647929,
+                    "soft": 0.0425010271349673,
+                    "heavy": 0.04712017874539145
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.2146,
+                    "yielding": 0.2079,
+                    "soft": 0.2122,
+                    "heavy": 0.2104
+                  }
+                },
+                {
+                  "umaban": 8,
+                  "name": "サンライズケヴィン",
+                  "win_probability": 0.0350586416483357,
+                  "place_probability": 0.1719,
+                  "top3_probability": 0.1719,
+                  "going_probabilities": {
+                    "good": 0.0350586416483357,
+                    "yielding": 0.03292947422123939,
+                    "soft": 0.03525124011266067,
+                    "heavy": 0.034135479752045984
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.1719,
+                    "yielding": 0.1681,
+                    "soft": 0.1684,
+                    "heavy": 0.175
+                  }
+                },
+                {
+                  "umaban": 3,
+                  "name": "メイショウコガシラ",
+                  "win_probability": 0.011610818527093609,
+                  "place_probability": 0.0821,
+                  "top3_probability": 0.0821,
+                  "going_probabilities": {
+                    "good": 0.011610818527093609,
+                    "yielding": 0.010893027512033927,
+                    "soft": 0.011271283696632444,
+                    "heavy": 0.011840311508251744
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.0821,
+                    "yielding": 0.075,
+                    "soft": 0.0721,
+                    "heavy": 0.0788
+                  }
+                },
+                {
+                  "umaban": 7,
+                  "name": "オリーブグリーン",
+                  "win_probability": 0.009773210262046096,
+                  "place_probability": 0.0644,
+                  "top3_probability": 0.0644,
+                  "going_probabilities": {
+                    "good": 0.009773210262046096,
+                    "yielding": 0.01005330352174249,
+                    "soft": 0.009259693687552193,
+                    "heavy": 0.010410773632963312
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.0644,
+                    "yielding": 0.0583,
+                    "soft": 0.0584,
+                    "heavy": 0.0635
+                  }
+                },
+                {
+                  "umaban": 10,
+                  "name": "ルーラーリッチ",
+                  "win_probability": 0.010189939414614638,
+                  "place_probability": 0.0621,
+                  "top3_probability": 0.0621,
+                  "going_probabilities": {
+                    "good": 0.010189939414614638,
+                    "yielding": 0.008033578045367385,
+                    "soft": 0.006913791039151807,
+                    "heavy": 0.010410773632963312
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.0621,
+                    "yielding": 0.0564,
+                    "soft": 0.0497,
+                    "heavy": 0.0575
+                  }
+                },
+                {
+                  "umaban": 12,
+                  "name": "メイショウシナノ",
+                  "win_probability": 0.010189939414614638,
+                  "place_probability": 0.0651,
+                  "top3_probability": 0.0651,
+                  "going_probabilities": {
+                    "good": 0.010189939414614638,
+                    "yielding": 0.009096188928315882,
+                    "soft": 0.007804912758374571,
+                    "heavy": 0.009714263300039825
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.0651,
+                    "yielding": 0.0606,
+                    "soft": 0.0555,
+                    "heavy": 0.0674
+                  }
+                },
+                {
+                  "umaban": 1,
+                  "name": "マーシヴィガラス",
+                  "win_probability": 0.008886059147444334,
+                  "place_probability": 0.0582,
+                  "top3_probability": 0.0582,
+                  "going_probabilities": {
+                    "good": 0.008886059147444334,
+                    "yielding": 0.008098980146604672,
+                    "soft": 0.006540612764829459,
+                    "heavy": 0.007767968252968462
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.0582,
+                    "yielding": 0.0536,
+                    "soft": 0.0491,
+                    "heavy": 0.0524
                   }
                 }
               ],
               "going_scenarios": {
                 "good": {
                   "label": "良",
-                  "top_umaban": 16
+                  "top_umaban": 9
                 },
                 "yielding": {
                   "label": "稍重",
-                  "top_umaban": 16
+                  "top_umaban": 9
                 },
                 "soft": {
                   "label": "重",
-                  "top_umaban": 16
+                  "top_umaban": 9
                 },
                 "heavy": {
                   "label": "不良",
-                  "top_umaban": 16
+                  "top_umaban": 9
                 }
               },
               "scenario_favorite_changes": false,
               "race_class_name": "3勝クラス",
+              "age_label": "3歳以上"
+            },
+            {
+              "race_num": 11,
+              "generated_at": "2026-12-25T20:13:41+09:00",
+              "training_data_through": "2026-12-20",
+              "model_level": "formation",
+              "calibration_gamma": 1.35,
+              "distance_m": 1400,
+              "surface": "芝",
+              "race_name": "阪神カップ",
+              "published_going": null,
+              "simulations": 10000,
+              "missing_ability_count": 0,
+              "pace_label": "ミドル",
+              "pace_probability": 0.9568,
+              "expected_winning_time_sec": 78.63539266930421,
+              "predicted_early_split_mean_sec": 33.69086003887827,
+              "early_section_m": 600.0,
+              "horses": [
+                {
+                  "umaban": 5,
+                  "name": "ダイヤモンドノット",
+                  "win_probability": 0.13938545808157263,
+                  "place_probability": 0.3475,
+                  "top3_probability": 0.3475,
+                  "going_probabilities": {
+                    "good": 0.13938545808157263,
+                    "yielding": 0.1485577236998329,
+                    "soft": 0.15172360995411208,
+                    "heavy": 0.14346943466995762
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.3475,
+                    "yielding": 0.35,
+                    "soft": 0.3557,
+                    "heavy": 0.3488
+                  }
+                },
+                {
+                  "umaban": 1,
+                  "name": "カヴァレリッツォ",
+                  "win_probability": 0.10409895930784951,
+                  "place_probability": 0.2816,
+                  "top3_probability": 0.2816,
+                  "going_probabilities": {
+                    "good": 0.10409895930784951,
+                    "yielding": 0.10498262289781883,
+                    "soft": 0.10718478408585783,
+                    "heavy": 0.1025974653059913
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.2816,
+                    "yielding": 0.2896,
+                    "soft": 0.2932,
+                    "heavy": 0.2856
+                  }
+                },
+                {
+                  "umaban": 10,
+                  "name": "ヤンキーバローズ",
+                  "win_probability": 0.08841982934847573,
+                  "place_probability": 0.2536,
+                  "top3_probability": 0.2536,
+                  "going_probabilities": {
+                    "good": 0.08841982934847573,
+                    "yielding": 0.08873582654159613,
+                    "soft": 0.0880469625059908,
+                    "heavy": 0.09463607359308013
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.2536,
+                    "yielding": 0.2627,
+                    "soft": 0.2633,
+                    "heavy": 0.2535
+                  }
+                },
+                {
+                  "umaban": 11,
+                  "name": "トライアンフパス",
+                  "win_probability": 0.0936674478650778,
+                  "place_probability": 0.245,
+                  "top3_probability": 0.245,
+                  "going_probabilities": {
+                    "good": 0.0936674478650778,
+                    "yielding": 0.08663331129590321,
+                    "soft": 0.08622966907023878,
+                    "heavy": 0.08754583381399626
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.245,
+                    "yielding": 0.2496,
+                    "soft": 0.2496,
+                    "heavy": 0.2437
+                  }
+                },
+                {
+                  "umaban": 8,
+                  "name": "シックスペンス",
+                  "win_probability": 0.07558639914815649,
+                  "place_probability": 0.2292,
+                  "top3_probability": 0.2292,
+                  "going_probabilities": {
+                    "good": 0.07558639914815649,
+                    "yielding": 0.08040527491208953,
+                    "soft": 0.08111177041755119,
+                    "heavy": 0.07732177354162044
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.2292,
+                    "yielding": 0.2312,
+                    "soft": 0.2325,
+                    "heavy": 0.2291
+                  }
+                },
+                {
+                  "umaban": 4,
+                  "name": "エーティーマクフィ",
+                  "win_probability": 0.07830194865262068,
+                  "place_probability": 0.2408,
+                  "top3_probability": 0.2408,
+                  "going_probabilities": {
+                    "good": 0.07830194865262068,
+                    "yielding": 0.08040527491208953,
+                    "soft": 0.0807003839843406,
+                    "heavy": 0.08101394552216167
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.2408,
+                    "yielding": 0.2349,
+                    "soft": 0.2354,
+                    "heavy": 0.2457
+                  }
+                },
+                {
+                  "umaban": 13,
+                  "name": "ウインマーベル",
+                  "win_probability": 0.07572158495491364,
+                  "place_probability": 0.217,
+                  "top3_probability": 0.217,
+                  "going_probabilities": {
+                    "good": 0.07572158495491364,
+                    "yielding": 0.07016784297755344,
+                    "soft": 0.07046346239518017,
+                    "heavy": 0.06848875337248543
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.217,
+                    "yielding": 0.2139,
+                    "soft": 0.214,
+                    "heavy": 0.2182
+                  }
+                },
+                {
+                  "umaban": 9,
+                  "name": "マイネルチケット",
+                  "win_probability": 0.06239374114456202,
+                  "place_probability": 0.212,
+                  "top3_probability": 0.212,
+                  "going_probabilities": {
+                    "good": 0.06239374114456202,
+                    "yielding": 0.06570742557347337,
+                    "soft": 0.06483477633964752,
+                    "heavy": 0.061217848069088046
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.212,
+                    "yielding": 0.2044,
+                    "soft": 0.2042,
+                    "heavy": 0.2046
+                  }
+                },
+                {
+                  "umaban": 14,
+                  "name": "ヤブサメ",
+                  "win_probability": 0.060217564724053915,
+                  "place_probability": 0.187,
+                  "top3_probability": 0.187,
+                  "going_probabilities": {
+                    "good": 0.060217564724053915,
+                    "yielding": 0.05727162522007374,
+                    "soft": 0.056313604000000975,
+                    "heavy": 0.05766318161481221
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.187,
+                    "yielding": 0.1855,
+                    "soft": 0.1829,
+                    "heavy": 0.1874
+                  }
+                },
+                {
+                  "umaban": 7,
+                  "name": "ルガル",
+                  "win_probability": 0.05196368132114408,
+                  "place_probability": 0.1834,
+                  "top3_probability": 0.1834,
+                  "going_probabilities": {
+                    "good": 0.05196368132114408,
+                    "yielding": 0.05664494765997824,
+                    "soft": 0.05618880677204054,
+                    "heavy": 0.05280562909798615
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.1834,
+                    "yielding": 0.1861,
+                    "soft": 0.1858,
+                    "heavy": 0.1834
+                  }
+                },
+                {
+                  "umaban": 3,
+                  "name": "ヤマニンアルリフラ",
+                  "win_probability": 0.05122918584342292,
+                  "place_probability": 0.1747,
+                  "top3_probability": 0.1747,
+                  "going_probabilities": {
+                    "good": 0.05122918584342292,
+                    "yielding": 0.04818419223742546,
+                    "soft": 0.0475165896682467,
+                    "heavy": 0.05023661037458542
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.1747,
+                    "yielding": 0.1679,
+                    "soft": 0.1659,
+                    "heavy": 0.1677
+                  }
+                },
+                {
+                  "umaban": 6,
+                  "name": "エコロヴァルツ",
+                  "win_probability": 0.03997546244422245,
+                  "place_probability": 0.1493,
+                  "top3_probability": 0.1493,
+                  "going_probabilities": {
+                    "good": 0.03997546244422245,
+                    "yielding": 0.043563455970233374,
+                    "soft": 0.042685487007377856,
+                    "heavy": 0.04437446868169021
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.1493,
+                    "yielding": 0.1567,
+                    "soft": 0.1552,
+                    "heavy": 0.1545
+                  }
+                },
+                {
+                  "umaban": 12,
+                  "name": "ダノンマッキンリー",
+                  "win_probability": 0.03883394588640918,
+                  "place_probability": 0.1363,
+                  "top3_probability": 0.1363,
+                  "going_probabilities": {
+                    "good": 0.03883394588640918,
+                    "yielding": 0.034040386071354414,
+                    "soft": 0.03311817807600207,
+                    "heavy": 0.04273475106337066
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.1363,
+                    "yielding": 0.1302,
+                    "soft": 0.1269,
+                    "heavy": 0.1454
+                  }
+                },
+                {
+                  "umaban": 2,
+                  "name": "アルテヴェローチェ",
+                  "win_probability": 0.040204791277518956,
+                  "place_probability": 0.1426,
+                  "top3_probability": 0.1426,
+                  "going_probabilities": {
+                    "good": 0.040204791277518956,
+                    "yielding": 0.03470009003057787,
+                    "soft": 0.0338819157234129,
+                    "heavy": 0.035894231279174495
+                  },
+                  "going_place_probabilities": {
+                    "good": 0.1426,
+                    "yielding": 0.1373,
+                    "soft": 0.1354,
+                    "heavy": 0.1324
+                  }
+                }
+              ],
+              "going_scenarios": {
+                "good": {
+                  "label": "良",
+                  "top_umaban": 5
+                },
+                "yielding": {
+                  "label": "稍重",
+                  "top_umaban": 5
+                },
+                "soft": {
+                  "label": "重",
+                  "top_umaban": 5
+                },
+                "heavy": {
+                  "label": "不良",
+                  "top_umaban": 5
+                }
+              },
+              "scenario_favorite_changes": false,
+              "race_class_name": "G2",
               "age_label": "3歳以上"
             }
           ]
